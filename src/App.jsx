@@ -433,8 +433,9 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
 }
 
 // 3.0 아바타 스프라이트 프리로더 (4방향 × 4프레임 워킹 애니메이션 + 단일 스프라이트 폴백)
-const AVATAR_SPRITES = {};       // { name: Image }  — static fallback
-const AVATAR_WALK_FRAMES = {};   // { name_dir_frame: Image }
+const AVATAR_SPRITES = {};       // { name: Image }  — static thumbnail & fallback
+const AVATAR_WALK_FRAMES = {};   // { name_dir_frame: Image } — lazy loaded per character
+const WALK_LOADING_STARTED = new Set();
 
 const AVATAR_SPRITE_NAMES = [
   'conductor', 'dowon', 'hyuno', 'yujin', 'chaewon', 'seohyun',
@@ -453,20 +454,24 @@ const WALK_FRAME_COUNT = 4;
 
 if (typeof window !== 'undefined') {
   AVATAR_SPRITE_NAMES.forEach((name) => {
-    // Static fallback sprite
+    // Static thumbnail & fallback sprite (only 15 requests on page load)
     const img = new Image();
     img.src = `${import.meta.env.BASE_URL}avatars/${name}.png?v=20261126_v2`;
     AVATAR_SPRITES[name] = img;
+  });
+}
 
-    // Walk animation frames (only for chars that have them)
-    if (WALK_ANIM_CHARS.has(name)) {
-      WALK_DIRS.forEach((dir) => {
-        for (let f = 0; f < WALK_FRAME_COUNT; f++) {
-          const fi = new Image();
-          fi.src = `${import.meta.env.BASE_URL}avatars/${name}_${dir}_${f}.png?v=20261127`;
-          AVATAR_WALK_FRAMES[`${name}_${dir}_${f}`] = fi;
-        }
-      });
+// Helper: lazily load 4-direction walk frames only when a character is actually rendered on the map
+function ensureWalkFramesLoaded(spriteKey) {
+  if (typeof window === 'undefined' || !WALK_ANIM_CHARS.has(spriteKey) || WALK_LOADING_STARTED.has(spriteKey)) {
+    return;
+  }
+  WALK_LOADING_STARTED.add(spriteKey);
+  WALK_DIRS.forEach((dir) => {
+    for (let f = 0; f < WALK_FRAME_COUNT; f++) {
+      const fi = new Image();
+      fi.src = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261127`;
+      AVATAR_WALK_FRAMES[`${spriteKey}_${dir}_${f}`] = fi;
     }
   });
 }
@@ -474,6 +479,7 @@ if (typeof window !== 'undefined') {
 // Helper: get the right walk frame image for a player
 function getWalkFrame(spriteKey, dir, time, isMoving) {
   if (!WALK_ANIM_CHARS.has(spriteKey)) return null;
+  ensureWalkFramesLoaded(spriteKey);
   const dirMap = { left: 'left', right: 'right', up: 'up', down: 'down' };
   const d = dirMap[dir] || 'down';
   // 4-frame cycle at ~8fps when moving, hold frame 0 when idle
