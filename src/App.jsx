@@ -2032,6 +2032,12 @@ export default function App() {
     [players, myId]
   );
 
+  // 최신 players 참조 (하트비트 타이머가 리셋되지 않도록)
+  const playersRef = useRef(players);
+  useEffect(() => {
+    playersRef.current = players;
+  }, [players]);
+
   // 현재 접속 중인 활성 플레이어 목록 (예진봇/과거 유령 세션 원천 차단 & 닉네임 유일성 보장)
   const activePlayers = useMemo(() => {
     const now = Date.now();
@@ -2043,9 +2049,9 @@ export default function App() {
       if (!p.nickname) return;
       // 3. 내 자신은 로그인 완료 전까지 렌더링 제외 (스크린 모드 제외)
       if (p.id === myId && !hasJoined && viewMode !== 'screen') return;
-      // 4. 내 자신이 아닌 다른 세션은 lastActive가 없거나 30초 이상 비활성이면 오프라인 간주하여 제외 (유령 예진 완벽 차단!)
+      // 4. 내 자신이 아닌 다른 세션은 lastActive가 없거나 2분 이상 비활성이면 오프라인 간주하여 제외
       if (p.id !== myId) {
-        if (!p.lastActive || (now - p.lastActive > 30000)) return;
+        if (!p.lastActive || (now - p.lastActive > 120000)) return;
       }
 
       // 5. 동일 닉네임은 무조건 최신 활동 세션 1개만 허용
@@ -2134,16 +2140,18 @@ export default function App() {
     return () => unsub();
   }, [user]);
 
-  // Firestore 플레이어 실시간 동기화 헬퍼 (쓰로틀링 적용)
+  // Firestore 플레이어 실시간 동기화 헬퍼 (80ms 쓰로틀링 + lastActive 항상 갱신)
   const syncPlayerToFirestore = useCallback((playerData, force = false) => {
     if (!db || !user || !playerData) return;
     const now = performance.now();
-    if (!force && now - lastPlayerSyncTimeRef.current < 150) {
-      return; // 쓰로틀링 (150ms 이내 중복 전송 방지)
+    if (!force && now - lastPlayerSyncTimeRef.current < 80) {
+      return; // 쓰로틀링 (80ms 이내 중복 전송 방지)
     }
     lastPlayerSyncTimeRef.current = now;
+    const { netX, netY, ...cleanData } = playerData;
+    const payload = { ...cleanData, lastActive: Date.now() };
     const playerDocRef = doc(db, 'hanwoori_party_players', playerData.id);
-    setDoc(playerDocRef, playerData, { merge: true }).catch((err) => console.warn('Player sync error:', err));
+    setDoc(playerDocRef, payload, { merge: true }).catch((err) => console.warn('Player sync error:', err));
   }, [user]);
 
   // Firestore 전체 플레이어 실시간 구독 (스마트폰 & PC & 스크린 실시간 크로스 디바이스 연동)
@@ -2162,8 +2170,8 @@ export default function App() {
             deleteDoc(doc(db, 'hanwoori_party_players', docSnap.id)).catch(() => {});
             return;
           }
-          // 2. lastActive가 없거나 30초 이상 비활성인 유령 세션(과거의 예진 등)은 Firestore에서 자동 영구 삭제
-          if (data.id !== myId && (!data.lastActive || (now - data.lastActive > 30000))) {
+          // 2. lastActive가 없거나 2분 이상 비활성인 유령 세션만 Firestore에서 자동 정리
+          if (data.id !== myId && (!data.lastActive || (now - data.lastActive > 120000))) {
             deleteDoc(doc(db, 'hanwoori_party_players', docSnap.id)).catch(() => {});
             return;
           }
@@ -2177,7 +2185,7 @@ export default function App() {
             prev.filter((p) => p.isBot).forEach((bot) => map.set(bot.id, bot));
           }
 
-          // 2. 원격 플레이어 적용 (동일 닉네임 중복 완벽 제거 & 내 캐릭터 단일화)
+          // 2. 원격 플레이어 적용 (동일 닉네임 중복 제거 & 부드러운 보간을 위해 netX/netY 분리)
           remotePlayers.forEach((rp) => {
             const isMe = rp.id === myId || (myNickname && rp.nickname === myNickname);
             if (isMe) {
@@ -2193,10 +2201,17 @@ export default function App() {
                 lastActive: Date.now()
               });
             } else {
-              // 다른 단원: 동일 닉네임 중복 제거 (가장 최근 1개만 유지)
+              // 다른 단원: 동일 닉네임 중복 제거 & 기존 렌더링 좌표 유지 (60fps lerp 타겟만 갱신)
               const existingWithSameNick = Array.from(map.values()).find((p) => p.nickname === rp.nickname);
               if (!existingWithSameNick) {
-                map.set(rp.id, rp);
+                const prevRemote = prev.find((p) => p.id === rp.id);
+                map.set(rp.id, {
+                  ...rp,
+                  x: prevRemote ? prevRemote.x : rp.x,
+                  y: prevRemote ? prevRemote.y : rp.y,
+                  netX: rp.x,
+                  netY: rp.y
+                });
               }
             }
           });
@@ -2208,17 +2223,17 @@ export default function App() {
     return () => unsub();
   }, [user, myId, myNickname, botsEnabled]);
 
-  // 내 활성 상태 주기적 하트비트 전송 (15초마다 lastActive 갱신)
+  // 내 활성 상태 주기적 하트비트 전송 (10초마다 lastActive 갱신 — players 변경으로 리셋되지 않음)
   useEffect(() => {
     if (!hasJoined || !myId || !myNickname) return;
     const interval = setInterval(() => {
-      const me = players.find((p) => p.id === myId);
+      const me = playersRef.current.find((p) => p.id === myId);
       if (me) {
-        syncPlayerToFirestore({ ...me, lastActive: Date.now() }, false);
+        syncPlayerToFirestore({ ...me, lastActive: Date.now() }, true);
       }
-    }, 15000);
+    }, 10000);
     return () => clearInterval(interval);
-  }, [hasJoined, myId, myNickname, players, syncPlayerToFirestore]);
+  }, [hasJoined, myId, myNickname, syncPlayerToFirestore]);
 
   // ==========================================
   // 6. COLLISION DETECTION & MOVEMENT ENGINE
@@ -2699,11 +2714,31 @@ export default function App() {
               }
             }
           }
+          // 3) 다른 실제 단원(원격 플레이어): 60fps 부드러운 위치 보간 (Lerp)
+          else if (p.netX !== undefined && p.netY !== undefined) {
+            const dx = p.netX - p.x;
+            const dy = p.netY - p.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.5) {
+              stateChanged = true;
+              const alpha = Math.min(1, dt * 15);
+              return {
+                ...p,
+                x: dist > 180 ? p.netX : p.x + dx * alpha,
+                y: dist > 180 ? p.netY : p.y + dy * alpha
+              };
+            }
+            return p;
+          }
 
           if (vx === 0 && vy === 0) {
             if (p.isMoving || p.targetX !== nextTargetX) {
               stateChanged = true;
-              return { ...p, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
+              const stopped = { ...p, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
+              if (p.id === myId) {
+                syncPlayerToFirestore(stopped, true);
+              }
+              return stopped;
             }
             return p;
           }
