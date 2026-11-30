@@ -1628,27 +1628,28 @@ function drawChibiAvatar(ctx, player, isMe, time) {
   const cheerJump = status === 'cheering' || emote === '🙌' ? Math.abs(Math.sin(time * 10)) * -14 : 0;
   const bodyY = (isMoving ? Math.abs(walkCycle) * -5 : idleCycle) + cheerJump;
 
-  // 1) 바닥 그림자 (추락 중에는 작아짐)
+  // 1) 바닥 그림자 (1.5배 커진 캐릭터 비율에 맞춤)
   if (status !== 'falling') {
     ctx.fillStyle = isMe ? 'rgba(250, 204, 21, 0.45)' : 'rgba(30, 15, 5, 0.32)';
     ctx.beginPath();
-    ctx.ellipse(0, 2, isMe ? 22 : 17, isMe ? 9 : 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 3, isMe ? 31 : 24, isMe ? 12 : 10, 0, 0, Math.PI * 2);
     ctx.fill();
     if (isMe) {
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
     }
   }
 
-  // 2) 아바타 렌더링: 4방향 워킹 프레임 우선 → 단일 스프라이트 → 캔버스 폴백
+  // 2) 아바타 렌더링: 4방향 워킹 프레임 우선 → 단일 스프라이트 → 캔버스 폴백 (모바일 가독성을 위해 1.5배 확대)
   const spriteKey = preset.sprite || AVATAR_ID_MAP[player.avatarId] || player.avatarId;
+  const isAnimalMascot = ['puppy', 'quokka', 'redpanda'].includes(spriteKey);
 
   // 2a) 4방향 워킹 애니메이션 프레임 시도
   const walkFrame = getWalkFrame(spriteKey, dir, time, isMoving);
   if (walkFrame) {
     ctx.save();
-    const targetH = ['puppy', 'quokka', 'redpanda'].includes(spriteKey) ? 56 : 72;
+    const targetH = isAnimalMascot ? 84 : 108;
     const targetW = walkFrame.naturalWidth * (targetH / walkFrame.naturalHeight);
     ctx.drawImage(walkFrame, -targetW / 2, -targetH + bodyY, targetW, targetH);
     ctx.restore();
@@ -1668,7 +1669,7 @@ function drawChibiAvatar(ctx, player, isMe, time) {
         const scaleX = 1 / scaleY;
         ctx.scale(scaleX, scaleY);
       }
-      const targetH = spriteKey === 'puppy' ? 48 : 64;
+      const targetH = isAnimalMascot ? 72 : 96;
       const targetW = spriteImg.naturalWidth * (targetH / spriteImg.naturalHeight);
       ctx.drawImage(spriteImg, -targetW / 2, -targetH + bodyY, targetW, targetH);
       ctx.restore();
@@ -1853,25 +1854,26 @@ function drawChibiAvatar(ctx, player, isMe, time) {
 
   ctx.restore();
 
-  // 9) 머리 위 이모티콘 버블 & 동적 참가자 닉네임 배지 (절대 배경에 고정되지 않은 실시간 레이어)
+  // 9) 머리 위 이모티콘 버블 & 동적 참가자 닉네임 배지 (1.5배 커진 캐릭터 높이 기준)
   if (status !== 'falling' && player.nickname) {
     ctx.save();
-    const tagY = y + bodyY - 68;
+    const tagOffset = ['puppy', 'quokka', 'redpanda'].includes(spriteKey) ? 94 : 116;
+    const tagY = y + bodyY - tagOffset;
 
     if (emote) {
-      ctx.font = '20px sans-serif';
+      ctx.font = '26px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(emote, x, tagY - 18 + Math.sin(time * 8) * 3);
+      ctx.fillText(emote, x, tagY - 22 + Math.sin(time * 8) * 3);
     }
 
-    ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+    ctx.font = 'bold 15px "Noto Sans KR", sans-serif';
     const displayNick = status === 'spectator' ? `👻 ${player.nickname}` : player.nickname;
     const textWidth = ctx.measureText(displayNick).width;
-    const pillW = Math.max(46, textWidth + 18);
-    const pillH = 22;
+    const pillW = Math.max(58, textWidth + 22);
+    const pillH = 26;
 
-    ctx.fillStyle = isMe ? 'rgba(20, 83, 45, 0.92)' : 'rgba(28, 25, 23, 0.78)';
-    drawRoundedRect(ctx, x - pillW / 2, tagY - pillH / 2, pillW, pillH, 11);
+    ctx.fillStyle = isMe ? 'rgba(20, 83, 45, 0.92)' : 'rgba(28, 25, 23, 0.8)';
+    drawRoundedRect(ctx, x - pillW / 2, tagY - pillH / 2, pillW, pillH, 13);
     ctx.fill();
 
     ctx.strokeStyle = isMe ? '#4ade80' : 'rgba(255, 255, 255, 0.35)';
@@ -3196,39 +3198,42 @@ export default function App() {
         </div>
 
         {/* 3대 핵심 뷰 전환 탭 (/ , /admin , /screen) */}
-        <div className="flex items-center gap-1.5 bg-stone-950/90 p-1 rounded-xl border border-stone-800">
+        <div className="flex items-center gap-1 bg-stone-950/90 p-1 rounded-xl border border-stone-800 max-w-full overflow-x-auto">
           <button
             onClick={() => setViewMode('player')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
               viewMode === 'player'
                 ? 'bg-amber-500 text-stone-950 shadow'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>참가자 화면 (/)</span>
+            <Smartphone className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">참가자</span>
+            <span className="hidden sm:inline">참가자 화면 (/)</span>
           </button>
           <button
             onClick={() => setViewMode('admin')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
               viewMode === 'admin'
                 ? 'bg-rose-500 text-white shadow'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            <Settings className="w-3.5 h-3.5" />
-            <span>사회자 (/admin)</span>
+            <Settings className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">사회자</span>
+            <span className="hidden sm:inline">사회자 (/admin)</span>
           </button>
           <button
             onClick={() => setViewMode('screen')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
               viewMode === 'screen'
                 ? 'bg-sky-500 text-stone-950 shadow'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            <Monitor className="w-3.5 h-3.5" />
-            <span>행사장 스크린 (/screen)</span>
+            <Monitor className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">스크린</span>
+            <span className="hidden sm:inline">행사장 스크린 (/screen)</span>
           </button>
         </div>
 
@@ -3280,65 +3285,65 @@ export default function App() {
         {/* LEFT / CENTER: 실시간 인터랙티브 음악실 & 퀴즈방 캔버스 */}
         <div className="flex-1 flex flex-col items-center justify-center w-full relative">
           {/* 상단 상태 배너 (현재 위치, 타이머, 생존자 현황, 포털 바로가기) */}
-          <div className="w-full max-w-[1100px] mb-2 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-stone-800 px-3.5 py-2 rounded-2xl shadow-md">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+          <div className="w-full max-w-[1100px] mb-2 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-stone-800 px-3 py-2 rounded-2xl shadow-md">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] sm:text-xs font-bold whitespace-nowrap">
                 {gameState.activeRoom === 'lobby'
-                  ? '🎹 한우리 20기 음악실 로비'
+                  ? '🎹 한우리 20기 음악실'
                   : gameState.activeRoom === 'music'
-                  ? '🎵 음악 퀴즈방 (서바이벌)'
-                  : '👤 인물 퀴즈방 (서바이벌)'}
+                  ? '🎵 음악 퀴즈방'
+                  : '👤 인물 퀴즈방'}
               </span>
 
               {gameState.activeRoom === 'lobby' ? (
-                <div className="flex items-center gap-1.5 text-xs text-stone-300">
-                  <span>현재 열린 방:</span>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-stone-300">
+                  <span className="whitespace-nowrap">열린 방:</span>
                   {gameState.openRoom === 'music' && (
                     <button
                       onClick={() => handleEnterQuizRoom('music')}
-                      className="px-2.5 py-1 rounded-lg bg-pink-500 hover:bg-pink-400 text-stone-950 font-bold animate-pulse flex items-center gap-1"
+                      className="px-2.5 py-1 rounded-lg bg-pink-500 hover:bg-pink-400 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
                     >
-                      <DoorOpen className="w-3.5 h-3.5" /> 음악 퀴즈방 입장하기
+                      <DoorOpen className="w-3.5 h-3.5" /> 음악 퀴즈방 입장
                     </button>
                   )}
                   {gameState.openRoom === 'person' && (
                     <button
                       onClick={() => handleEnterQuizRoom('person')}
-                      className="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-stone-950 font-bold animate-pulse flex items-center gap-1"
+                      className="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
                     >
-                      <DoorOpen className="w-3.5 h-3.5" /> 인물 퀴즈방 입장하기
+                      <DoorOpen className="w-3.5 h-3.5" /> 인물 퀴즈방 입장
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs">
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold whitespace-nowrap">
                     생존 {roomStats.aliveCount}명
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-stone-800 text-stone-400">
+                  <span className="px-2 py-0.5 rounded bg-stone-800 text-stone-400 whitespace-nowrap">
                     관전 {roomStats.spectatorCount}명
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">
-                    A구역: {roomStats.countA}명
+                  <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold whitespace-nowrap">
+                    A: {roomStats.countA}명
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold">
-                    B구역: {roomStats.countB}명
+                  <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold whitespace-nowrap">
+                    B: {roomStats.countB}명
                   </span>
                 </div>
               )}
             </div>
 
             {/* 퀴즈 카운트다운 타이머 & 내 점수 */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {gameState.activeRoom !== 'lobby' && (
                 <div
-                  className={`px-3 py-1 rounded-xl font-extrabold text-sm flex items-center gap-1.5 border ${
+                  className={`px-2.5 py-1 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-1.5 border whitespace-nowrap ${
                     gameState.quizPhase === 'question' && gameState.timer <= 5
                       ? 'bg-rose-600 text-white border-rose-300 animate-bounce'
                       : 'bg-stone-800 text-amber-300 border-stone-700'
                   }`}
                 >
-                  <span>⏱️ 제한시간: {gameState.timer}초</span>
+                  <span>⏱️ {gameState.timer}초</span>
                   <span className="text-[11px] font-normal text-stone-300">
                     ({gameState.quizPhase === 'question'
                       ? '선택 중'
@@ -3354,13 +3359,13 @@ export default function App() {
               )}
 
               {myPlayer && (
-                <div className="text-xs bg-stone-800 px-3 py-1 rounded-xl border border-stone-700 flex items-center gap-2">
+                <div className="text-[11px] sm:text-xs bg-stone-800 px-2.5 py-1 rounded-xl border border-stone-700 flex items-center gap-1.5 whitespace-nowrap">
                   <span className="text-stone-400">내 캐릭터:</span>
                   <span className="font-bold text-amber-300">{myPlayer.nickname}</span>
                   <span className="text-emerald-400 font-bold">{myPlayer.score}점</span>
                   {myPlayer.status === 'spectator' && (
                     <span className="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px]">
-                      👻 관전자 모드
+                      👻 관전
                     </span>
                   )}
                 </div>
@@ -3377,11 +3382,13 @@ export default function App() {
               className="w-full h-full block object-contain"
             />
 
-            {/* 우상단 참가자 수 캡슐 (현재 실제 온라인 접속자만 정확히 카운트) */}
-            <div className="absolute top-3 right-3 bg-stone-900/80 backdrop-blur-md border border-stone-600/60 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs sm:text-sm font-bold text-stone-100 shadow-lg pointer-events-none">
-              <Users className="w-4 h-4 text-amber-300" />
-              <span>참가자 {activePlayers.length}명</span>
-            </div>
+            {/* 우상단 참가자 수 캡슐 (로비에서만 표시 — 퀴즈방에서는 질문 텍스트를 가리지 않도록 숨김) */}
+            {gameState.activeRoom === 'lobby' && (
+              <div className="absolute top-2.5 right-2.5 bg-stone-900/80 backdrop-blur-md border border-stone-600/60 px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] sm:text-sm font-bold text-stone-100 shadow-lg pointer-events-none">
+                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
+                <span>참가자 {activePlayers.length}명</span>
+              </div>
+            )}
 
             {/* 최후의 생존자 우승 발표 오버레이 */}
             {gameState.quizPhase === 'winner' && (
@@ -3406,42 +3413,42 @@ export default function App() {
                 </button>
               </div>
             )}
-
-            {/* 퀴즈방 안일 때: 방식 B (화면의 A 또는 B 버튼 터치 시 자동 이동) 오버레이 버튼 */}
-            {gameState.activeRoom !== 'lobby' && myPlayer?.status === 'alive' && (
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3 z-10 w-[92%] sm:w-auto justify-center">
-                <button
-                  onClick={() => handleSelectZoneAutoWalk('A')}
-                  disabled={gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed'}
-                  className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow-xl border-2 transition-all flex items-center justify-center gap-2 ${
-                    myPlayer.selectedChoice === 'A'
-                      ? 'bg-rose-600 text-white border-white scale-105'
-                      : 'bg-rose-950/90 hover:bg-rose-800 text-rose-100 border-rose-500/60'
-                  }`}
-                >
-                  <span className="w-6 h-6 rounded-lg bg-white text-rose-600 flex items-center justify-center font-black">
-                    A
-                  </span>
-                  <span>A구역 자동이동</span>
-                </button>
-
-                <button
-                  onClick={() => handleSelectZoneAutoWalk('B')}
-                  disabled={gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed'}
-                  className={`flex-1 sm:flex-initial px-5 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow-xl border-2 transition-all flex items-center justify-center gap-2 ${
-                    myPlayer.selectedChoice === 'B'
-                      ? 'bg-blue-600 text-white border-white scale-105'
-                      : 'bg-blue-950/90 hover:bg-blue-800 text-blue-100 border-blue-500/60'
-                  }`}
-                >
-                  <span className="w-6 h-6 rounded-lg bg-white text-blue-600 flex items-center justify-center font-black">
-                    B
-                  </span>
-                  <span>B구역 자동이동</span>
-                </button>
-              </div>
-            )}
           </div>
+
+          {/* 퀴즈방 안일 때: 캔버스 바로 아래에 A / B 자동이동 버튼 배치 (캔버스 가림 없음!) */}
+          {gameState.activeRoom !== 'lobby' && myPlayer?.status === 'alive' && (
+            <div className="w-full max-w-[1100px] mt-2.5 flex items-center gap-2.5 justify-center">
+              <button
+                onClick={() => handleSelectZoneAutoWalk('A')}
+                disabled={gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed'}
+                className={`flex-1 sm:flex-initial sm:min-w-[200px] px-4 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow-lg border-2 transition-all flex items-center justify-center gap-2 ${
+                  myPlayer.selectedChoice === 'A'
+                    ? 'bg-rose-600 text-white border-white scale-[1.02]'
+                    : 'bg-rose-950/90 hover:bg-rose-800 text-rose-100 border-rose-500/60'
+                }`}
+              >
+                <span className="w-6 h-6 rounded-lg bg-white text-rose-600 flex items-center justify-center font-black shrink-0">
+                  A
+                </span>
+                <span className="whitespace-nowrap">A구역 자동이동</span>
+              </button>
+
+              <button
+                onClick={() => handleSelectZoneAutoWalk('B')}
+                disabled={gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed'}
+                className={`flex-1 sm:flex-initial sm:min-w-[200px] px-4 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm shadow-lg border-2 transition-all flex items-center justify-center gap-2 ${
+                  myPlayer.selectedChoice === 'B'
+                    ? 'bg-blue-600 text-white border-white scale-[1.02]'
+                    : 'bg-blue-950/90 hover:bg-blue-800 text-blue-100 border-blue-500/60'
+                }`}
+              >
+                <span className="w-6 h-6 rounded-lg bg-white text-blue-600 flex items-center justify-center font-black shrink-0">
+                  B
+                </span>
+                <span className="whitespace-nowrap">B구역 자동이동</span>
+              </button>
+            </div>
+          )}
 
           {/* ==========================================
               BOTTOM MOBILE TOUCH CONTROLS & EMOTES (모바일 D-Pad 조이스틱 + 포털 이동 + 감정표현)
