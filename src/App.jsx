@@ -2481,6 +2481,25 @@ export default function App() {
     };
   }, []);
 
+  // 화면(캔버스) 직접 터치/클릭 시 해당 위치로 자동 이동
+  const handleCanvasPointerDown = (e) => {
+    if (!hasJoined || viewMode === 'screen') return;
+    if (!myPlayer || myPlayer.status !== 'alive') return;
+    if (gameState.activeRoom !== 'lobby' && (gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed')) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const rawX = ((e.clientX - rect.left) / rect.width) * MAP_WIDTH;
+    const rawY = ((e.clientY - rect.top) / rect.height) * MAP_HEIGHT;
+    const targetX = Math.max(60, Math.min(MAP_WIDTH - 60, rawX));
+    const targetY = Math.max(250, Math.min(MAP_HEIGHT - 35, rawY));
+
+    setPlayers((prev) =>
+      prev.map((p) => (p.id === myId ? { ...p, targetX, targetY } : p))
+    );
+  };
+
   // 퀴즈방 A / B 버튼 터치 시 해당 구역으로 자동 이동 (방식 B)
   // 수동 조작(조이스틱/키보드) 입력 시 즉시 자동 이동 취소되고 수동 조작으로 전환됨!
   const handleSelectZoneAutoWalk = (zone) => {
@@ -3385,7 +3404,8 @@ export default function App() {
               ref={canvasRef}
               width={MAP_WIDTH}
               height={MAP_HEIGHT}
-              className="w-full h-full block object-contain"
+              onPointerDown={handleCanvasPointerDown}
+              className="w-full h-full block object-contain cursor-pointer touch-manipulation"
             />
 
             {/* 우상단 참가자 수 캡슐 (로비에서만 표시 — 퀴즈방에서는 질문 텍스트를 가리지 않도록 숨김) */}
