@@ -2213,13 +2213,30 @@ export default function App() {
               }
             }
           });
+
+          // 3. 내가 이미 로그인했는데 아직 Firestore에 내 문서가 도착 전이라면 절대 삭제하지 않고 유지
+          if (hasJoined && myId && !map.has(myId)) {
+            const localMe = prev.find((p) => p.id === myId);
+            if (localMe) {
+              map.set(myId, localMe);
+            }
+          }
           return Array.from(map.values());
         });
       },
       (err) => console.warn('Firestore players snapshot warning:', err)
     );
     return () => unsub();
-  }, [user, myId, myNickname, botsEnabled]);
+  }, [user, myId, myNickname, hasJoined, botsEnabled]);
+
+  // Firebase Auth 완료 직후 이미 로그인 상태라면 내 캐릭터 즉시 Firestore에 등록
+  useEffect(() => {
+    if (!db || !user || !hasJoined || !myId) return;
+    const me = playersRef.current.find((p) => p.id === myId);
+    if (me) {
+      syncPlayerToFirestore(me, true);
+    }
+  }, [user, hasJoined, myId, syncPlayerToFirestore]);
 
   // 내 활성 상태 주기적 하트비트 전송 (30초마다 + 화면 복귀 시 즉시 lastActive 갱신)
   useEffect(() => {
