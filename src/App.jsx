@@ -490,7 +490,7 @@ function getWalkFrame(spriteKey, dir, time, isMoving) {
 let lobbyBgImage = null;
 if (typeof window !== 'undefined') {
   lobbyBgImage = new Image();
-  lobbyBgImage.src = `${import.meta.env.BASE_URL}lobby_bg.jpg?v=20261126_v2`;
+  lobbyBgImage.src = `${import.meta.env.BASE_URL}lobby_bg.jpg?v=20261130_v3`;
 }
 
 // 3.1 배경 레이어 (선명화 처리된 사진 배경 우선 사용 + 폴백 캔버스)
