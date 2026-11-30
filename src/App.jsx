@@ -98,6 +98,8 @@ const AVATAR_PRESETS = [
   { id: 'soyoung', name: '따뜻한 베레모 코트', sprite: 'soyoung', defaultNick: '단원', hair: 'braid_warm', hairColor: '#69462d', outfit: '#d9c2a6', bottom: '#5c4330', acc: 'beret', skin: '#ffe6d8' },
   { id: 'haeun', name: '로맨틱 롱헤어', sprite: 'haeun', defaultNick: '단원', hair: 'long_straight', hairColor: '#3b2e35', outfit: '#f0e6ec', bottom: '#483b42', acc: 'headband', skin: '#ffe8e8' },
   { id: 'puppy', name: '귀여운 마스코트 뽀삐', sprite: 'puppy', defaultNick: '단원', hair: 'round_boy', hairColor: '#ffffff', outfit: '#ffffff', bottom: '#ffffff', acc: 'none', skin: '#ffffff' },
+  { id: 'quokka', name: '행복한 미소 쿼카', sprite: 'quokka', defaultNick: '단원', hair: 'round_boy', hairColor: '#9c6b43', outfit: '#b07d52', bottom: '#8c5e38', acc: 'none', skin: '#f2d9b8' },
+  { id: 'redpanda', name: '귀여운 레서판다', sprite: 'redpanda', defaultNick: '단원', hair: 'round_boy', hairColor: '#d45a2a', outfit: '#d45a2a', bottom: '#4a2b1d', acc: 'none', skin: '#fff5e6' },
 ];
 
 // 레거시 아바타 ID 매핑 테이블 (기존 사용자 호환)
@@ -435,13 +437,15 @@ const AVATAR_WALK_FRAMES = {};   // { name_dir_frame: Image }
 
 const AVATAR_SPRITE_NAMES = [
   'conductor', 'dowon', 'hyuno', 'yujin', 'chaewon', 'seohyun',
-  'dion', 'minseok', 'soyoung', 'soohyun', 'dawon', 'haeun', 'puppy'
+  'dion', 'minseok', 'soyoung', 'soohyun', 'dawon', 'haeun', 'puppy',
+  'quokka', 'redpanda'
 ];
 
-// Characters that have full 4-direction walk frames available (all 13!)
+// Characters that have full 4-direction walk frames available (all 15!)
 const WALK_ANIM_CHARS = new Set([
   'conductor', 'dowon', 'hyuno', 'yujin', 'chaewon', 'seohyun',
-  'dion', 'minseok', 'soyoung', 'soohyun', 'dawon', 'haeun', 'puppy'
+  'dion', 'minseok', 'soyoung', 'soohyun', 'dawon', 'haeun', 'puppy',
+  'quokka', 'redpanda'
 ]);
 const WALK_DIRS = ['down', 'left', 'right', 'up'];
 const WALK_FRAME_COUNT = 4;
@@ -1643,7 +1647,7 @@ function drawChibiAvatar(ctx, player, isMe, time) {
   const walkFrame = getWalkFrame(spriteKey, dir, time, isMoving);
   if (walkFrame) {
     ctx.save();
-    const targetH = spriteKey === 'puppy' ? 52 : 72;
+    const targetH = ['puppy', 'quokka', 'redpanda'].includes(spriteKey) ? 56 : 72;
     const targetW = walkFrame.naturalWidth * (targetH / walkFrame.naturalHeight);
     ctx.drawImage(walkFrame, -targetW / 2, -targetH + bodyY, targetW, targetH);
     ctx.restore();
