@@ -2985,6 +2985,39 @@ export default function App() {
     );
   };
 
+  // 사회자 개별 단원 점수 수정 (직접 입력 또는 +/- 증감) & Firestore 즉시 반영
+  const handleUpdatePlayerScore = (targetPlayerId, nextScore) => {
+    const safeScore = Math.max(0, Math.round(Number(nextScore) || 0));
+    setPlayers((prev) =>
+      prev.map((p) => (p.id === targetPlayerId ? { ...p, score: safeScore } : p))
+    );
+    if (db && user) {
+      setDoc(
+        doc(db, 'hanwoori_party_players', targetPlayerId),
+        { score: safeScore },
+        { merge: true }
+      ).catch((err) => console.warn('Score update error:', err));
+    }
+  };
+
+  // 사회자 전체 참가자 점수 0점 초기화 & Firestore 즉시 반영
+  const handleResetAllScores = () => {
+    if (!window.confirm('현재 모든 참가자의 점수를 0점으로 초기화할까요?')) return;
+    soundFX.playSelect();
+    setPlayers((prev) => {
+      prev.forEach((p) => {
+        if (db && user && !p.isBot) {
+          setDoc(
+            doc(db, 'hanwoori_party_players', p.id),
+            { score: 0, correctCount: 0 },
+            { merge: true }
+          ).catch((err) => console.warn('Score reset error:', err));
+        }
+      });
+      return prev.map((p) => ({ ...p, score: 0, correctCount: 0 }));
+    });
+  };
+
   // 현재 문제의 정답(A/B) 즉시 변경 (예: 김다솔 문제에서 사회자가 A/B 정답을 실시간으로 바꿀 때 유용)
   const handleToggleCurrentQuizAnswer = () => {
     if (!currentQuiz) return;
@@ -3629,38 +3662,68 @@ export default function App() {
               </div>
             </div>
 
-            {/* 2-1. 단원별 수동 즉시 탈락(바닥 추락) / 부활 제어판 */}
+            {/* 2-1. 단원별 수동 즉시 탈락(바닥 추락) / 부활 및 점수 제어판 */}
             <div className="bg-stone-950/80 p-3.5 rounded-xl border border-stone-800 space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-rose-300 flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4" /> 단원 개별 즉시 탈락(추락) / 부활 제어
+                  <AlertTriangle className="w-4 h-4" /> 단원 개별 추락 / 점수 제어
                 </h3>
-                <span className="text-[10px] text-stone-400">버튼 클릭 시 즉시 반영</span>
+                <button
+                  onClick={handleResetAllScores}
+                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-[10px] font-bold transition"
+                  title="모든 참가자의 점수를 0점으로 초기화합니다"
+                >
+                  🔄 전체 점수 초기화
+                </button>
               </div>
-              <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+              <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                 {players.map((p) => {
                   const isAlive = p.status === 'alive' || p.status === 'cheering';
                   return (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 text-xs"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-stone-200">{p.nickname}</span>
-                        <span className="text-[10px] text-stone-400">
-                          ({p.selectedChoice ? `${p.selectedChoice}구역` : '미선택'} · {p.score}점)
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-bold text-stone-200 truncate">{p.nickname}</span>
+                        <span className="text-[10px] text-stone-400 shrink-0">
+                          ({p.selectedChoice ? `${p.selectedChoice}구역` : '미선택'})
                         </span>
                       </div>
-                      <button
-                        onClick={() => handleTogglePlayerEliminate(p.id)}
-                        className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition ${
-                          isAlive
-                            ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                            : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                        }`}
-                      >
-                        {isAlive ? '💥 즉시 추락' : '✨ 부활시키기'}
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => handleUpdatePlayerScore(p.id, (p.score || 0) - 10)}
+                          className="px-1.5 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-stone-300 text-[10px] font-bold"
+                          title="10점 차감"
+                        >
+                          -10
+                        </button>
+                        <input
+                          type="number"
+                          min="0"
+                          value={p.score ?? 0}
+                          onChange={(e) => handleUpdatePlayerScore(p.id, e.target.value)}
+                          className="w-12 px-1 py-0.5 rounded bg-stone-950 border border-stone-700 text-center text-[11px] font-bold text-amber-300 focus:outline-none focus:border-amber-400"
+                          aria-label={`${p.nickname} 점수`}
+                        />
+                        <button
+                          onClick={() => handleUpdatePlayerScore(p.id, (p.score || 0) + 10)}
+                          className="px-1.5 py-0.5 rounded bg-stone-800 hover:bg-stone-700 text-amber-300 text-[10px] font-bold"
+                          title="10점 추가"
+                        >
+                          +10
+                        </button>
+                        <button
+                          onClick={() => handleTogglePlayerEliminate(p.id)}
+                          className={`ml-1 px-2 py-1 rounded-md font-bold text-[10px] transition ${
+                            isAlive
+                              ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                              : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          }`}
+                        >
+                          {isAlive ? '💥 추락' : '✨ 부활'}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
