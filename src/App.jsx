@@ -70,12 +70,12 @@ const OFFICIAL_MEMBERS = [
   { no: 6, name: '고태율', shortName: '태율', phone: '4004', avatarId: 'dion', isAdmin: false },
   { no: 7, name: '사제환', shortName: '제환', phone: '8836', avatarId: 'conductor', isAdmin: false },
   { no: 8, name: '이현주', shortName: '현주', phone: '0540', avatarId: 'chaewon', isAdmin: false },
-  { no: 9, name: '이경환', shortName: '경환', phone: '2591', avatarId: 'dawon', isAdmin: false },
+  { no: 9, name: '이경환', shortName: '경환', phone: '1115', avatarId: 'dawon', isAdmin: false },
   { no: 10, name: '최지은', shortName: '지은', phone: '8697', avatarId: 'seohyun', isAdmin: false },
   { no: 11, name: '김인애', shortName: '인애', phone: '3992', avatarId: 'soohyun', isAdmin: false },
   { no: 12, name: '이유정', shortName: '유정', phone: '2839', avatarId: 'soyoung', isAdmin: false },
   { no: 13, name: '황유빈', shortName: '유빈', phone: '2901', avatarId: 'haeun', isAdmin: false },
-  { no: 14, name: '황동원', shortName: '동원', phone: '', avatarId: 'dowon', isAdmin: false }, // 뒷번호 미등록 유연 허용
+  { no: 14, name: '황동원', shortName: '동원', phone: '7573', avatarId: 'dowon', isAdmin: false },
   { no: 15, name: '김다솔', shortName: '다솔', phone: '1208', avatarId: 'chaewon', isAdmin: false },
   { no: 16, name: '김석준', shortName: '석준', phone: '2918', avatarId: 'conductor', isAdmin: true }, // 관리자
   { no: 17, name: '이민우', shortName: '민우', phone: '4637', avatarId: 'minseok', isAdmin: false },
