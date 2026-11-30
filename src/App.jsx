@@ -2049,9 +2049,9 @@ export default function App() {
       if (!p.nickname) return;
       // 3. 내 자신은 로그인 완료 전까지 렌더링 제외 (스크린 모드 제외)
       if (p.id === myId && !hasJoined && viewMode !== 'screen') return;
-      // 4. 내 자신이 아닌 다른 세션은 lastActive가 없거나 2분 이상 비활성이면 오프라인 간주하여 제외
+      // 4. 내 자신이 아닌 다른 세션은 lastActive가 없거나 30분 이상 비활성이면 오프라인 간주하여 제외
       if (p.id !== myId) {
-        if (!p.lastActive || (now - p.lastActive > 120000)) return;
+        if (!p.lastActive || (now - p.lastActive > 1800000)) return;
       }
 
       // 5. 동일 닉네임은 무조건 최신 활동 세션 1개만 허용
@@ -2170,9 +2170,8 @@ export default function App() {
             deleteDoc(doc(db, 'hanwoori_party_players', docSnap.id)).catch(() => {});
             return;
           }
-          // 2. lastActive가 없거나 2분 이상 비활성인 유령 세션만 Firestore에서 자동 정리
-          if (data.id !== myId && (!data.lastActive || (now - data.lastActive > 120000))) {
-            deleteDoc(doc(db, 'hanwoori_party_players', docSnap.id)).catch(() => {});
+          // 2. lastActive가 없거나 30분 이상 비활성인 오래된 세션만 화면에서 제외 (실제 단원을 임의 삭제하지 않음)
+          if (data.id !== myId && (!data.lastActive || (now - data.lastActive > 1800000))) {
             return;
           }
           remotePlayers.push(data);
@@ -2223,16 +2222,24 @@ export default function App() {
     return () => unsub();
   }, [user, myId, myNickname, botsEnabled]);
 
-  // 내 활성 상태 주기적 하트비트 전송 (10초마다 lastActive 갱신 — players 변경으로 리셋되지 않음)
+  // 내 활성 상태 주기적 하트비트 전송 (10초마다 + 화면 복귀 시 즉시 lastActive 갱신)
   useEffect(() => {
     if (!hasJoined || !myId || !myNickname) return;
-    const interval = setInterval(() => {
+    const sendHeartbeat = () => {
       const me = playersRef.current.find((p) => p.id === myId);
       if (me) {
         syncPlayerToFirestore({ ...me, lastActive: Date.now() }, true);
       }
-    }, 10000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(sendHeartbeat, 10000);
+    const onVisChange = () => {
+      if (document.visibilityState === 'visible') sendHeartbeat();
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
   }, [hasJoined, myId, myNickname, syncPlayerToFirestore]);
 
   // ==========================================
@@ -2403,9 +2410,12 @@ export default function App() {
     alert('이름이 성공적으로 변경되었습니다!');
   };
 
-  // 다른 사람으로 로그인 (로그아웃)
+  // 다른 사람으로 로그인 (로그아웃 시 Firestore에서 내 세션 정리)
   const handleLogout = () => {
     if (window.confirm('다른 사람으로 다시 로그인하시겠습니까?')) {
+      if (db && user && myId) {
+        deleteDoc(doc(db, 'hanwoori_party_players', myId)).catch(() => {});
+      }
       try {
         localStorage.removeItem('hanwoori_user_profile');
       } catch (e) {}
