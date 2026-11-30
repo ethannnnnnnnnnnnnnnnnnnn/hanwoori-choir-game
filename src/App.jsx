@@ -149,6 +149,18 @@ const PORTALS = {
 
 // 확정된 음악 퀴즈 10문항 & 합창단/트렌드 맞춤형 퀴즈 데이터
 const INITIAL_QUIZZES = [
+  // [사전문제] 워밍업 음악 퀴즈 (room: 'music')
+  {
+    id: 'm0',
+    room: 'music',
+    title: '사전문제. 지금 나오는 상큼 발랄한 이 곡은 어느 가수의 노래일까요?',
+    desc: '본격적인 게임 시작 전 워밍업 사전문제입니다! 음악을 듣고 A/B 구역으로 이동해 보세요!',
+    optionA: '최예나 - 캐치캐치',
+    optionB: "아일릿 - it's me",
+    answer: 'A',
+    melodyId: 'good_day',
+    duration: 15
+  },
   // [파트 1] 헷갈리는 레전드 음악 퀴즈 10선 (room: 'music')
   {
     id: 'm1',
