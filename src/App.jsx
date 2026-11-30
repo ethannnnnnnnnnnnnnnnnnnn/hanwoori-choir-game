@@ -13,8 +13,8 @@ import {
   getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged
 } from 'firebase/auth';
 import {
-  getFirestore, doc, setDoc, getDoc, onSnapshot, collection, updateDoc, deleteDoc
-} from 'firebase/firestore';
+  getDatabase, ref, set, update, remove, onValue, onDisconnect
+} from 'firebase/database';
 
 // ==========================================
 // 0. FIREBASE & MULTIPLAYER INITIALIZATION
@@ -22,6 +22,7 @@ import {
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyCA1K9nYC3UDIy-MU6XFJFK9PUh8OAFPPs",
   authDomain: "hanwoori-choir-game.firebaseapp.com",
+  databaseURL: "https://hanwoori-choir-game-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "hanwoori-choir-game",
   storageBucket: "hanwoori-choir-game.firebasestorage.app",
   messagingSenderId: "659716969127",
@@ -48,7 +49,7 @@ try {
   if (firebaseConfig && firebaseConfig.apiKey) {
     app = initializeApp(firebaseConfig);
     auth = getAuth(app);
-    db = getFirestore(app);
+    db = getDatabase(app);
   }
 } catch (e) {
   console.warn('Firebase init fallback to local BroadcastChannel mode:', e);
@@ -2114,62 +2115,70 @@ export default function App() {
         broadcastRef.current.postMessage({ type: 'SYNC_GAME_STATE', payload: updated });
       }
       if (db && user) {
-        const stateRef = doc(db, 'hanwoori_party', 'gameState');
-        setDoc(stateRef, updated, { merge: true }).catch((err) => console.warn('GameState save error:', err));
+        const cleanState = Object.fromEntries(
+          Object.entries(updated).filter(([, v]) => v !== undefined)
+        );
+        update(ref(db, 'hanwoori_party/gameState'), cleanState).catch((err) =>
+          console.warn('GameState save error:', err)
+        );
       }
       return updated;
     });
   }, [user]);
 
-  // Firestore 게임 상태 실시간 구독
+  // RTDB 게임 상태 실시간 구독
   useEffect(() => {
     if (!db || !user) return;
-    const stateRef = doc(db, 'hanwoori_party', 'gameState');
-    const unsub = onSnapshot(
+    const stateRef = ref(db, 'hanwoori_party/gameState');
+    const unsub = onValue(
       stateRef,
       (snap) => {
-        if (snap.exists()) {
-          setGameState((prev) => ({ ...prev, ...snap.data() }));
+        const data = snap.val();
+        if (data) {
+          setGameState((prev) => ({ ...prev, ...data }));
         }
       },
-      (err) => console.warn('Firestore snapshot warning:', err)
+      (err) => console.warn('RTDB snapshot warning:', err)
     );
     return () => unsub();
   }, [user]);
 
-  // Firestore 플레이어 실시간 동기화 헬퍼 (180ms 쓰로틀링 + 좌표 정수화 + lastActive 갱신)
+  // RTDB 플레이어 실시간 동기화 헬퍼 (90ms 초고속 쓰로틀링 + 좌표 정수화 + lastActive 갱신)
   const syncPlayerToFirestore = useCallback((playerData, force = false) => {
     if (!db || !user || !playerData) return;
     const now = performance.now();
-    if (!force && now - lastPlayerSyncTimeRef.current < 180) {
-      return; // 쓰로틀링 (180ms 이내 중복 전송 방지 — 60fps 보간으로 부드러움 유지)
+    if (!force && now - lastPlayerSyncTimeRef.current < 90) {
+      return; // 쓰로틀링 (90ms 이내 중복 전송 방지 — RTDB는 횟수 제한 없음)
     }
     lastPlayerSyncTimeRef.current = now;
     const { netX, netY, ...cleanData } = playerData;
-    const payload = {
-      ...cleanData,
-      x: Math.round(cleanData.x ?? 0),
-      y: Math.round(cleanData.y ?? 0),
-      lastActive: Date.now()
-    };
-    const playerDocRef = doc(db, 'hanwoori_party_players', playerData.id);
-    setDoc(playerDocRef, payload, { merge: true }).catch((err) => console.warn('Player sync error:', err));
+    const payload = Object.fromEntries(
+      Object.entries({
+        ...cleanData,
+        x: Math.round(cleanData.x ?? 0),
+        y: Math.round(cleanData.y ?? 0),
+        lastActive: Date.now()
+      }).filter(([, v]) => v !== undefined)
+    );
+    update(ref(db, `hanwoori_party_players/${playerData.id}`), payload).catch((err) =>
+      console.warn('Player sync error:', err)
+    );
   }, [user]);
 
-  // Firestore 전체 플레이어 실시간 구독 (스마트폰 & PC & 스크린 실시간 크로스 디바이스 연동)
+  // RTDB 전체 플레이어 실시간 구독 (스마트폰 & PC & 스크린 초저지연 실시간 연동)
   useEffect(() => {
     if (!db || !user) return;
-    const playersColRef = collection(db, 'hanwoori_party_players');
-    const unsub = onSnapshot(
-      playersColRef,
+    const playersRtdbRef = ref(db, 'hanwoori_party_players');
+    const unsub = onValue(
+      playersRtdbRef,
       (snap) => {
-        const now = Date.now();
+        const val = snap.val() || {};
         const remotePlayers = [];
-        snap.forEach((docSnap) => {
-          const data = docSnap.data();
-          // 1. 관리자가 봇을 활성화하지 않았는데 봇 문서가 남아있으면 Firestore에서 즉시 영구 삭제
+        Object.entries(val).forEach(([docId, data]) => {
+          if (!data) return;
+          // 1. 관리자가 봇을 활성화하지 않았는데 봇 문서가 남아있으면 RTDB에서 즉시 삭제
           if (data.isBot && !botsEnabled) {
-            deleteDoc(doc(db, 'hanwoori_party_players', docSnap.id)).catch(() => {});
+            remove(ref(db, `hanwoori_party_players/${docId}`)).catch(() => {});
             return;
           }
           // 2. 실제 단원은 가만히 있어도 절대 임의 제외/삭제하지 않음
@@ -2229,9 +2238,11 @@ export default function App() {
     return () => unsub();
   }, [user, myId, myNickname, hasJoined, botsEnabled]);
 
-  // Firebase Auth 완료 직후 이미 로그인 상태라면 내 캐릭터 즉시 Firestore에 등록
+  // Firebase Auth 완료 직후 이미 로그인 상태라면 내 캐릭터 즉시 RTDB에 등록 + 창 닫힘 자동 정리(onDisconnect)
   useEffect(() => {
     if (!db || !user || !hasJoined || !myId) return;
+    const myRtdbRef = ref(db, `hanwoori_party_players/${myId}`);
+    onDisconnect(myRtdbRef).remove().catch(() => {});
     const me = playersRef.current.find((p) => p.id === myId);
     if (me) {
       syncPlayerToFirestore(me, true);
@@ -2426,11 +2437,11 @@ export default function App() {
     alert('이름이 성공적으로 변경되었습니다!');
   };
 
-  // 다른 사람으로 로그인 (로그아웃 시 Firestore에서 내 세션 정리)
+  // 다른 사람으로 로그인 (로그아웃 시 RTDB에서 내 세션 정리)
   const handleLogout = () => {
     if (window.confirm('다른 사람으로 다시 로그인하시겠습니까?')) {
       if (db && user && myId) {
-        deleteDoc(doc(db, 'hanwoori_party_players', myId)).catch(() => {});
+        remove(ref(db, `hanwoori_party_players/${myId}`)).catch(() => {});
       }
       try {
         localStorage.removeItem('hanwoori_user_profile');
@@ -3030,18 +3041,16 @@ export default function App() {
     );
   };
 
-  // 사회자 개별 단원 점수 수정 (직접 입력 또는 +/- 증감) & Firestore 즉시 반영
+  // 사회자 개별 단원 점수 수정 (직접 입력 또는 +/- 증감) & RTDB 즉시 반영
   const handleUpdatePlayerScore = (targetPlayerId, nextScore) => {
     const safeScore = Math.max(0, Math.round(Number(nextScore) || 0));
     setPlayers((prev) =>
       prev.map((p) => (p.id === targetPlayerId ? { ...p, score: safeScore } : p))
     );
     if (db && user) {
-      setDoc(
-        doc(db, 'hanwoori_party_players', targetPlayerId),
-        { score: safeScore },
-        { merge: true }
-      ).catch((err) => console.warn('Score update error:', err));
+      update(ref(db, `hanwoori_party_players/${targetPlayerId}`), { score: safeScore }).catch(
+        (err) => console.warn('Score update error:', err)
+      );
     }
   };
 
@@ -3050,22 +3059,21 @@ export default function App() {
     if (!window.confirm(`[${nickname}] 단원을 현재 대기실 목록에서 내보낼까요?`)) return;
     setPlayers((prev) => prev.filter((p) => p.id !== targetPlayerId));
     if (db && user) {
-      deleteDoc(doc(db, 'hanwoori_party_players', targetPlayerId)).catch(() => {});
+      remove(ref(db, `hanwoori_party_players/${targetPlayerId}`)).catch(() => {});
     }
   };
 
-  // 사회자 전체 참가자 점수 0점 초기화 & Firestore 즉시 반영
+  // 사회자 전체 참가자 점수 0점 초기화 & RTDB 즉시 반영
   const handleResetAllScores = () => {
     if (!window.confirm('현재 모든 참가자의 점수를 0점으로 초기화할까요?')) return;
     soundFX.playSelect();
     setPlayers((prev) => {
       prev.forEach((p) => {
         if (db && user && !p.isBot) {
-          setDoc(
-            doc(db, 'hanwoori_party_players', p.id),
-            { score: 0, correctCount: 0 },
-            { merge: true }
-          ).catch((err) => console.warn('Score reset error:', err));
+          update(ref(db, `hanwoori_party_players/${p.id}`), {
+            score: 0,
+            correctCount: 0
+          }).catch((err) => console.warn('Score reset error:', err));
         }
       });
       return prev.map((p) => ({ ...p, score: 0, correctCount: 0 }));
