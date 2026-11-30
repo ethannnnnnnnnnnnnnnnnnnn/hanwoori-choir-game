@@ -2049,10 +2049,7 @@ export default function App() {
       if (!p.nickname) return;
       // 3. 내 자신은 로그인 완료 전까지 렌더링 제외 (스크린 모드 제외)
       if (p.id === myId && !hasJoined && viewMode !== 'screen') return;
-      // 4. 내 자신이 아닌 다른 세션은 lastActive가 없거나 30분 이상 비활성이면 오프라인 간주하여 제외
-      if (p.id !== myId) {
-        if (!p.lastActive || (now - p.lastActive > 1800000)) return;
-      }
+      // 4. 실제 로그인한 단원은 가만히 있어도 절대 사라지지 않도록 시간 기반 자동 제외 제거
 
       // 5. 동일 닉네임은 무조건 최신 활동 세션 1개만 허용
       const existing = map.get(p.nickname);
@@ -2170,10 +2167,7 @@ export default function App() {
             deleteDoc(doc(db, 'hanwoori_party_players', docSnap.id)).catch(() => {});
             return;
           }
-          // 2. lastActive가 없거나 30분 이상 비활성인 오래된 세션만 화면에서 제외 (실제 단원을 임의 삭제하지 않음)
-          if (data.id !== myId && (!data.lastActive || (now - data.lastActive > 1800000))) {
-            return;
-          }
+          // 2. 실제 단원은 가만히 있어도 절대 임의 제외/삭제하지 않음
           remotePlayers.push(data);
         });
 
@@ -2231,7 +2225,7 @@ export default function App() {
         syncPlayerToFirestore({ ...me, lastActive: Date.now() }, true);
       }
     };
-    const interval = setInterval(sendHeartbeat, 10000);
+    const interval = setInterval(sendHeartbeat, 5000);
     const onVisChange = () => {
       if (document.visibilityState === 'visible') sendHeartbeat();
     };
@@ -3029,6 +3023,15 @@ export default function App() {
     }
   };
 
+  // 사회자 개별 단원 강제 퇴장 (접속 목록에서 제거)
+  const handleKickPlayer = (targetPlayerId, nickname) => {
+    if (!window.confirm(`[${nickname}] 단원을 현재 대기실 목록에서 내보낼까요?`)) return;
+    setPlayers((prev) => prev.filter((p) => p.id !== targetPlayerId));
+    if (db && user) {
+      deleteDoc(doc(db, 'hanwoori_party_players', targetPlayerId)).catch(() => {});
+    }
+  };
+
   // 사회자 전체 참가자 점수 0점 초기화 & Firestore 즉시 반영
   const handleResetAllScores = () => {
     if (!window.confirm('현재 모든 참가자의 점수를 0점으로 초기화할까요?')) return;
@@ -3752,6 +3755,15 @@ export default function App() {
                         >
                           {isAlive ? '💥 추락' : '✨ 부활'}
                         </button>
+                        {p.id !== myId && (
+                          <button
+                            onClick={() => handleKickPlayer(p.id, p.nickname)}
+                            className="px-1.5 py-1 rounded-md bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-rose-300 text-[10px] font-bold transition"
+                            title="대기실에서 내보내기"
+                          >
+                            ✕
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
