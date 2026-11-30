@@ -2026,6 +2026,7 @@ export default function App() {
   const keysPressedRef = useRef({});
   const joystickVectorRef = useRef({ dx: 0, dy: 0, active: false });
   const canvasRef = useRef(null);
+  const cameraRef = useRef({ x: 0, y: 0, zoom: 1 });
   const animTimeRef = useRef(0);
   const broadcastRef = useRef(null);
 
@@ -2490,8 +2491,11 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const rawX = ((e.clientX - rect.left) / rect.width) * MAP_WIDTH;
-    const rawY = ((e.clientY - rect.top) / rect.height) * MAP_HEIGHT;
+    const { x: camX, y: camY, zoom } = cameraRef.current;
+    const canvasX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const canvasY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    const rawX = camX + canvasX / zoom;
+    const rawY = camY + canvasY / zoom;
     const targetX = Math.max(60, Math.min(MAP_WIDTH - 60, rawX));
     const targetY = Math.max(250, Math.min(MAP_HEIGHT - 35, rawY));
 
@@ -2881,12 +2885,47 @@ export default function App() {
       });
 
       // ==========================================
-      // CANVAS RENDERING PIPELINE (Y-Sorting 적용)
+      // CANVAS RENDERING PIPELINE (모바일 확대 카메라 팔로우 + Y-Sorting)
       // ==========================================
       const canvas = canvasRef.current;
       if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const isMobileViewport = rect.width > 0 && rect.width < 640 && viewMode !== 'screen';
+        const targetCanvasW = isMobileViewport ? Math.max(360, Math.round(rect.width * 1.5)) : MAP_WIDTH;
+        const targetCanvasH = isMobileViewport ? Math.max(420, Math.round(rect.height * 1.5)) : MAP_HEIGHT;
+
+        if (canvas.width !== targetCanvasW) canvas.width = targetCanvasW;
+        if (canvas.height !== targetCanvasH) canvas.height = targetCanvasH;
+
         const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        let zoom = 1;
+        let camX = 0;
+        let camY = 0;
+
+        if (isMobileViewport) {
+          zoom = Math.max(canvas.height / MAP_HEIGHT, (canvas.width / MAP_WIDTH) * 1.65);
+          const viewWorldW = canvas.width / zoom;
+          const viewWorldH = canvas.height / zoom;
+          const me = playersRef.current.find((p) => p.id === myId);
+          const focusX = me ? me.x : 600;
+          const focusY = me ? me.y - 40 : 460;
+          const desiredX = Math.max(0, Math.min(MAP_WIDTH - viewWorldW, focusX - viewWorldW / 2));
+          const desiredY = Math.max(0, Math.min(MAP_HEIGHT - viewWorldH, focusY - viewWorldH / 2));
+
+          const prevCam = cameraRef.current;
+          const camLerp = Math.min(1, dt * 8);
+          camX = prevCam.zoom === 1 ? desiredX : prevCam.x + (desiredX - prevCam.x) * camLerp;
+          camY = prevCam.zoom === 1 ? desiredY : prevCam.y + (desiredY - prevCam.y) * camLerp;
+        }
+        cameraRef.current = { x: camX, y: camY, zoom };
+
+        ctx.save();
+        if (isMobileViewport) {
+          ctx.scale(zoom, zoom);
+          ctx.translate(-camX, -camY);
+        }
 
         if (gameState.activeRoom === 'lobby') {
           // 1) 음악실 바닥 & 벽면 & 포털 렌더링
@@ -2939,6 +2978,7 @@ export default function App() {
 
         // 로비 및 퀴즈방 전체 크리스마스 흩날리는 눈송이 파티클 FX
         drawChristmasSnow(ctx, time);
+        ctx.restore();
       }
 
       animationFrameId = requestAnimationFrame(updateAndRender);
@@ -3398,14 +3438,14 @@ export default function App() {
             </div>
           </div>
 
-          {/* 캔버스 래퍼 */}
-          <div className="relative w-full max-w-[1100px] aspect-[3/2] rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-900/50 bg-stone-900">
+          {/* 캔버스 래퍼 (모바일에서는 세로로 넉넉하게 58dvh 확보 + PC는 3:2 비율) */}
+          <div className="relative w-full max-w-[1100px] h-[58dvh] min-h-[380px] sm:h-auto sm:aspect-[3/2] rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-900/50 bg-stone-900">
             <canvas
               ref={canvasRef}
               width={MAP_WIDTH}
               height={MAP_HEIGHT}
               onPointerDown={handleCanvasPointerDown}
-              className="w-full h-full block object-contain cursor-pointer touch-manipulation"
+              className="w-full h-full block cursor-pointer touch-manipulation"
             />
 
             {/* 우상단 참가자 수 캡슐 (로비에서만 표시 — 퀴즈방에서는 질문 텍스트를 가리지 않도록 숨김) */}
@@ -3477,62 +3517,10 @@ export default function App() {
           )}
 
           {/* ==========================================
-              BOTTOM MOBILE TOUCH CONTROLS & EMOTES (모바일 D-Pad 조이스틱 + 포털 이동 + 감정표현)
+              BOTTOM COMPACT BAR (터치 이동 시 D-Pad 제거로 맵 공간 극대화 + 빠른 이동 & 감정표현)
           ========================================== */}
           {viewMode !== 'screen' && (
-            <div className="w-full max-w-[1100px] mt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5 bg-stone-900/90 border border-stone-800 p-3 rounded-2xl">
-              {/* 1) 모바일 가상 방향 패드 (터치 & 마우스 지원, 안내문구 제거로 깔끔) */}
-              <div className="flex items-center justify-center">
-                <div className="grid grid-cols-3 gap-1.5 w-32 h-32 bg-stone-950 p-2 rounded-2xl border border-stone-800 shadow-inner">
-                  <div />
-                  <button
-                    onMouseDown={() => handleJoystickMove(0, -1)}
-                    onMouseUp={handleJoystickRelease}
-                    onMouseLeave={handleJoystickRelease}
-                    onTouchStart={(e) => { e.preventDefault(); handleJoystickMove(0, -1); }}
-                    onTouchEnd={handleJoystickRelease}
-                    className="bg-stone-800 active:bg-amber-500 active:text-stone-950 rounded-xl flex items-center justify-center text-stone-200 transition"
-                  >
-                    <ArrowUp className="w-6 h-6" />
-                  </button>
-                  <div />
-                  <button
-                    onMouseDown={() => handleJoystickMove(-1, 0)}
-                    onMouseUp={handleJoystickRelease}
-                    onMouseLeave={handleJoystickRelease}
-                    onTouchStart={(e) => { e.preventDefault(); handleJoystickMove(-1, 0); }}
-                    onTouchEnd={handleJoystickRelease}
-                    className="bg-stone-800 active:bg-amber-500 active:text-stone-950 rounded-xl flex items-center justify-center text-stone-200 transition"
-                  >
-                    <ArrowLeft className="w-6 h-6" />
-                  </button>
-                  <div className="bg-stone-900 rounded-xl flex items-center justify-center text-[10px] text-stone-500 font-bold">
-                    이동
-                  </div>
-                  <button
-                    onMouseDown={() => handleJoystickMove(1, 0)}
-                    onMouseUp={handleJoystickRelease}
-                    onMouseLeave={handleJoystickRelease}
-                    onTouchStart={(e) => { e.preventDefault(); handleJoystickMove(1, 0); }}
-                    onTouchEnd={handleJoystickRelease}
-                    className="bg-stone-800 active:bg-amber-500 active:text-stone-950 rounded-xl flex items-center justify-center text-stone-200 transition"
-                  >
-                    <ArrowRight className="w-6 h-6" />
-                  </button>
-                  <div />
-                  <button
-                    onMouseDown={() => handleJoystickMove(0, 1)}
-                    onMouseUp={handleJoystickRelease}
-                    onMouseLeave={handleJoystickRelease}
-                    onTouchStart={(e) => { e.preventDefault(); handleJoystickMove(0, 1); }}
-                    onTouchEnd={handleJoystickRelease}
-                    className="bg-stone-800 active:bg-amber-500 active:text-stone-950 rounded-xl flex items-center justify-center text-stone-200 transition"
-                  >
-                    <ArrowDown className="w-6 h-6" />
-                  </button>
-                  <div />
-                </div>
-              </div>
+            <div className="w-full max-w-[1100px] mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5 bg-stone-900/90 border border-stone-800 p-2.5 sm:p-3 rounded-2xl">
 
               {/* 2) 로비 포털 원클릭 이동 & 감정표현 버튼 */}
               <div className="flex flex-col justify-between gap-2">
