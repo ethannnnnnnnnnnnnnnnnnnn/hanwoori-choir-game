@@ -2137,16 +2137,21 @@ export default function App() {
     return () => unsub();
   }, [user]);
 
-  // Firestore 플레이어 실시간 동기화 헬퍼 (80ms 쓰로틀링 + lastActive 항상 갱신)
+  // Firestore 플레이어 실시간 동기화 헬퍼 (180ms 쓰로틀링 + 좌표 정수화 + lastActive 갱신)
   const syncPlayerToFirestore = useCallback((playerData, force = false) => {
     if (!db || !user || !playerData) return;
     const now = performance.now();
-    if (!force && now - lastPlayerSyncTimeRef.current < 80) {
-      return; // 쓰로틀링 (80ms 이내 중복 전송 방지)
+    if (!force && now - lastPlayerSyncTimeRef.current < 180) {
+      return; // 쓰로틀링 (180ms 이내 중복 전송 방지 — 60fps 보간으로 부드러움 유지)
     }
     lastPlayerSyncTimeRef.current = now;
     const { netX, netY, ...cleanData } = playerData;
-    const payload = { ...cleanData, lastActive: Date.now() };
+    const payload = {
+      ...cleanData,
+      x: Math.round(cleanData.x ?? 0),
+      y: Math.round(cleanData.y ?? 0),
+      lastActive: Date.now()
+    };
     const playerDocRef = doc(db, 'hanwoori_party_players', playerData.id);
     setDoc(playerDocRef, payload, { merge: true }).catch((err) => console.warn('Player sync error:', err));
   }, [user]);
@@ -2216,7 +2221,7 @@ export default function App() {
     return () => unsub();
   }, [user, myId, myNickname, botsEnabled]);
 
-  // 내 활성 상태 주기적 하트비트 전송 (10초마다 + 화면 복귀 시 즉시 lastActive 갱신)
+  // 내 활성 상태 주기적 하트비트 전송 (30초마다 + 화면 복귀 시 즉시 lastActive 갱신)
   useEffect(() => {
     if (!hasJoined || !myId || !myNickname) return;
     const sendHeartbeat = () => {
@@ -2225,7 +2230,7 @@ export default function App() {
         syncPlayerToFirestore({ ...me, lastActive: Date.now() }, true);
       }
     };
-    const interval = setInterval(sendHeartbeat, 5000);
+    const interval = setInterval(sendHeartbeat, 30000);
     const onVisChange = () => {
       if (document.visibilityState === 'visible') sendHeartbeat();
     };
