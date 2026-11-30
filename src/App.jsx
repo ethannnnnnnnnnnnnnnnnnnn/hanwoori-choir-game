@@ -165,10 +165,10 @@ const INITIAL_QUIZZES = [
   {
     id: 'm1',
     room: 'music',
-    title: '음악 Q1. 지금 나오는 이 신나는 나이트풍 전주는 어느 곡일까요?',
-    desc: '신지의 시원한 고음과 김종민·빽가의 추임새! 인트로 비트만 듣고 A/B 구역으로 이동하세요!',
-    optionA: '코요태 - 순정',
-    optionB: '코요태 - 비몽',
+    title: '음악 Q1. 지금 들으시는 곡은 A와 B 중 무엇일까요?',
+    desc: '웅장한 클래식 관현악 명곡 대결! 지금 들리는 선율을 잘 듣고 A 또는 B 구역으로 이동하세요!',
+    optionA: '드보르자크 – 〈신세계 교향곡〉 4악장',
+    optionB: '바그너 – 〈발퀴레의 기행〉',
     answer: 'A',
     melodyId: 'good_day',
     duration: 15
