@@ -163,7 +163,7 @@ const INITIAL_QUIZZES = [
     optionB: "아일릿 - it's me",
     answer: 'A',
     melodyId: 'good_day',
-    duration: 15
+    duration: 5
   },
   // [파트 1] 헷갈리는 레전드 음악 퀴즈 10선 (room: 'music')
   {
@@ -175,7 +175,7 @@ const INITIAL_QUIZZES = [
     optionB: '바그너 – 〈발퀴레의 기행〉',
     answer: 'A',
     melodyId: 'good_day',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm2',
@@ -186,7 +186,7 @@ const INITIAL_QUIZZES = [
     optionB: '쿨(COOL) - 애상',
     answer: 'A',
     melodyId: 'butterfly',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm3',
@@ -197,7 +197,7 @@ const INITIAL_QUIZZES = [
     optionB: '터보 - 나 어릴 적 꿈',
     answer: 'A',
     melodyId: 'christmas',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm4',
@@ -208,7 +208,7 @@ const INITIAL_QUIZZES = [
     optionB: '아이유 - 너랑 나 (You & I)',
     answer: 'A',
     melodyId: 'good_day',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm5',
@@ -219,7 +219,7 @@ const INITIAL_QUIZZES = [
     optionB: '버즈 - 겁쟁이',
     answer: 'A',
     melodyId: 'butterfly',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm6',
@@ -230,7 +230,7 @@ const INITIAL_QUIZZES = [
     optionB: '체리필터 - 오리날다',
     answer: 'A',
     melodyId: 'christmas',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm7',
@@ -241,7 +241,7 @@ const INITIAL_QUIZZES = [
     optionB: 'SG워너비 - 내 사람',
     answer: 'B',
     melodyId: 'butterfly',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm8',
@@ -252,7 +252,7 @@ const INITIAL_QUIZZES = [
     optionB: '다비치 - 사랑과 전쟁',
     answer: 'A',
     melodyId: 'good_day',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm9',
@@ -263,7 +263,7 @@ const INITIAL_QUIZZES = [
     optionB: '데이식스(DAY6) - 예뻤어',
     answer: 'A',
     melodyId: 'christmas',
-    duration: 15
+    duration: 5
   },
   {
     id: 'm10',
@@ -274,7 +274,7 @@ const INITIAL_QUIZZES = [
     optionB: '이승철 - 인연',
     answer: 'A',
     melodyId: 'butterfly',
-    duration: 15
+    duration: 5
   },
 
   // [파트 2] 합창단 상식 & 단원 & OX 퀴즈 (room: 'person')
@@ -286,7 +286,7 @@ const INITIAL_QUIZZES = [
     optionA: '디크레센도 (Decrescendo)',
     optionB: '안단테 (Andante)',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p2',
@@ -296,7 +296,7 @@ const INITIAL_QUIZZES = [
     optionA: '"가장 높은 / 위쪽의" 라는 뜻',
     optionB: '"맑게 울리는 종소리" 라는 뜻',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p3',
@@ -306,7 +306,7 @@ const INITIAL_QUIZZES = [
     optionA: '순우리말: 다보록하게 가지가 많이 퍼진 어린 소나무',
     optionB: '한자 이름: 많을 다(多) + 거느릴 솔(率)',
     answer: 'A',
-    duration: 18
+    duration: 5
   },
   {
     id: 'p4',
@@ -316,7 +316,7 @@ const INITIAL_QUIZZES = [
     optionA: '88개',
     optionB: '76개',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p5',
@@ -326,7 +326,7 @@ const INITIAL_QUIZZES = [
     optionA: 'O',
     optionB: 'X',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p6',
@@ -336,7 +336,7 @@ const INITIAL_QUIZZES = [
     optionA: '파(Fa)',
     optionB: '시(Si)',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p7',
@@ -346,7 +346,7 @@ const INITIAL_QUIZZES = [
     optionA: 'O',
     optionB: 'X',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p8',
@@ -356,7 +356,7 @@ const INITIAL_QUIZZES = [
     optionA: '안익태',
     optionB: '홍난파',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p9',
@@ -366,7 +366,7 @@ const INITIAL_QUIZZES = [
     optionA: 'O',
     optionB: 'X',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p10',
@@ -376,7 +376,7 @@ const INITIAL_QUIZZES = [
     optionA: 'O',
     optionB: 'X',
     answer: 'A',
-    duration: 15
+    duration: 5
   },
   {
     id: 'p11',
@@ -386,7 +386,7 @@ const INITIAL_QUIZZES = [
     optionA: 'O',
     optionB: 'X',
     answer: 'B',
-    duration: 15
+    duration: 5
   }
 ];
 
@@ -2086,8 +2086,8 @@ export default function App() {
     openRoom: 'music',        // 로비에서 현재 열려있는 포털: 'none' | 'music' | 'person'
     quizPhase: 'waiting',     // 'waiting' | 'question' | 'locked' | 'revealed' | 'winner'
     currentQuizId: 'm1',
-    timer: 15,
-    maxTimer: 15,
+    timer: 5,
+    maxTimer: 5,
     timerPaused: false,       // 타이머 일시정지 여부
     autoMode: false,          // 사회자 자동 진행 여부
     trapdoorOpen: false,
@@ -2097,7 +2097,7 @@ export default function App() {
     winnerBonus: 50,
     lastWinnerName: '',
   });
-  const [questionDuration, setQuestionDuration] = useState(15);
+  const [questionDuration, setQuestionDuration] = useState(5);
 
   // 참가자 전체 목록 (기본은 빈 배열 - 실제 로그인한 단원들만 실시간으로 등장하여 활동합니다)
   const [players, setPlayers] = useState([]);
@@ -2113,7 +2113,7 @@ export default function App() {
     optionA: '',
     optionB: '',
     answer: 'A',
-    duration: 15
+    duration: 5
   });
 
   // 키보드 및 모바일 조이스틱 입력 Ref
@@ -3502,7 +3502,7 @@ export default function App() {
     }
     if (roomKey !== 'lobby' && currentQuiz?.room !== roomKey) {
       const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
-      const nextDur = firstRoomQuiz.duration || 15;
+      const nextDur = firstRoomQuiz.duration || 5;
       setQuestionDuration(nextDur);
       nextPatch.currentQuizId = firstRoomQuiz.id;
       nextPatch.quizPhase = 'waiting';
@@ -3527,7 +3527,7 @@ export default function App() {
     soundFX.playSelect();
     setAdminViewRoom(roomKey);
     const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
-    const nextDur = firstRoomQuiz.duration || 15;
+    const nextDur = firstRoomQuiz.duration || 5;
     setQuestionDuration(nextDur);
     broadcastState({
       activeRoom: roomKey,
@@ -3594,7 +3594,7 @@ export default function App() {
     }
     revealTokenRef.current += 1;
     const targetQuiz = quizzes.find((q) => q.id === quizId) || currentQuiz;
-    const duration = Math.max(3, Math.min(180, Number(customSec ?? questionDuration ?? targetQuiz.duration ?? 15)));
+    const duration = Math.max(3, Math.min(180, Number(customSec ?? questionDuration ?? targetQuiz.duration ?? 5)));
     soundFX.playSelect();
     if (targetQuiz.room === 'music' && targetQuiz.melodyId) {
       soundFX.playSampleMelody(targetQuiz.melodyId);
@@ -3644,10 +3644,10 @@ export default function App() {
       const nextTimer = Math.max(1, Math.min(180, (gameState.timer || 0) + deltaSec));
       broadcastState({
         timer: nextTimer,
-        maxTimer: Math.max(gameState.maxTimer || 15, nextTimer)
+        maxTimer: Math.max(gameState.maxTimer || 5, nextTimer)
       });
     } else {
-      const nextDur = Math.max(5, Math.min(180, (Number(questionDuration) || 15) + deltaSec));
+      const nextDur = Math.max(3, Math.min(180, (Number(questionDuration) || 5) + deltaSec));
       setQuestionDuration(nextDur);
       broadcastState({ timer: nextDur, maxTimer: nextDur });
     }
@@ -3897,7 +3897,7 @@ export default function App() {
       optionA: '',
       optionB: '',
       answer: 'A',
-      duration: 15
+      duration: 5
     });
   };
 
@@ -4533,7 +4533,7 @@ export default function App() {
                   revealTokenRef.current += 1;
                   const nextId = e.target.value;
                   const picked = quizzes.find((q) => q.id === nextId);
-                  const nextDur = picked?.duration || 15;
+                  const nextDur = picked?.duration || 5;
                   if (picked) setQuestionDuration(nextDur);
                   setWinnerOverlayDismissed(false);
                   broadcastState({
@@ -4568,7 +4568,7 @@ export default function App() {
                     ⏱️ 타이머 설정 {gameState.quizPhase === 'question' ? `(남은시간 ${gameState.timer}초)` : `(기본 ${questionDuration}초)`}
                   </span>
                   <div className="flex items-center gap-1">
-                    {[10, 15, 20, 30].map((sec) => (
+                    {[5, 10, 15, 20].map((sec) => (
                       <button
                         key={sec}
                         type="button"
@@ -4603,9 +4603,9 @@ export default function App() {
                     max="180"
                     value={gameState.quizPhase === 'question' ? gameState.timer : questionDuration}
                     onChange={(e) => {
-                      const v = Math.max(3, Math.min(180, Number(e.target.value) || 15));
+                      const v = Math.max(3, Math.min(180, Number(e.target.value) || 5));
                       if (gameState.quizPhase === 'question') {
-                        broadcastState({ timer: v, maxTimer: Math.max(gameState.maxTimer || 15, v) });
+                        broadcastState({ timer: v, maxTimer: Math.max(gameState.maxTimer || 5, v) });
                       } else {
                         setQuestionDuration(v);
                         broadcastState({ timer: v, maxTimer: v });
@@ -4866,7 +4866,7 @@ export default function App() {
                     min="3"
                     max="180"
                     value={newQuizForm.duration}
-                    onChange={(e) => setNewQuizForm({ ...newQuizForm, duration: Math.max(3, Math.min(180, Number(e.target.value) || 15)) })}
+                    onChange={(e) => setNewQuizForm({ ...newQuizForm, duration: Math.max(3, Math.min(180, Number(e.target.value) || 5)) })}
                     className="w-full bg-transparent text-xs text-amber-300 font-bold text-center focus:outline-none"
                     aria-label="새 문제 제한시간"
                   />
