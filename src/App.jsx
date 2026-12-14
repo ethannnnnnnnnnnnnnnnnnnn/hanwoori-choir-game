@@ -152,12 +152,13 @@ const PORTALS = {
 
 // 확정된 음악 퀴즈 10문항 & 합창단/트렌드 맞춤형 퀴즈 데이터
 const INITIAL_QUIZZES = [
-  // [사전문제] 워밍업 음악 퀴즈 (room: 'music')
+  // [사전문제] 워밍업 음악 퀴즈 (room: 'music', 점수 미반영 & 탈락 시 자동 부활)
   {
     id: 'm0',
     room: 'music',
-    title: '사전문제. 지금 나오는 상큼 발랄한 이 곡은 어느 가수의 노래일까요?',
-    desc: '본격적인 게임 시작 전 워밍업 사전문제입니다! 음악을 듣고 A/B 구역으로 이동해 보세요!',
+    isWarmup: true,
+    title: '사전문제. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '본격적인 게임 시작 전 워밍업 사전문제입니다! 노래를 듣고 A 또는 B 구역으로 이동해 보세요!',
     optionA: '최예나 - 캐치캐치',
     optionB: "아일릿 - it's me",
     answer: 'A',
@@ -168,8 +169,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm1',
     room: 'music',
-    title: '음악 Q1. 지금 들으시는 곡은 A와 B 중 무엇일까요?',
-    desc: '웅장한 클래식 관현악 명곡 대결! 지금 들리는 선율을 잘 듣고 A 또는 B 구역으로 이동하세요!',
+    title: '음악 Q1. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '드보르자크 – 〈신세계 교향곡〉 4악장',
     optionB: '바그너 – 〈발퀴레의 기행〉',
     answer: 'A',
@@ -179,8 +180,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm2',
     room: 'music',
-    title: '음악 Q2. 쿨(COOL)의 경쾌한 이 전주! 정확한 곡 제목은?',
-    desc: '"와우~ 여름이다!" 대사 직후 나오는 통통 튀는 반주입니다. 과연 어느 곡일까요?',
+    title: '음악 Q2. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '쿨(COOL) - 해변의 여인',
     optionB: '쿨(COOL) - 애상',
     answer: 'A',
@@ -190,8 +191,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm3',
     room: 'music',
-    title: '음악 Q3. 터보의 강렬한 유로 댄스 신스 전주! 이 곡은?',
-    desc: '전주 3초만 들으면 90년대 가요 고수들도 반반 갈리는 터보의 명곡 매치입니다!',
+    title: '음악 Q3. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '터보 - Love Is... (3+3=0)',
     optionB: '터보 - 나 어릴 적 꿈',
     answer: 'A',
@@ -201,8 +202,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm4',
     room: 'music',
-    title: '음악 Q4. 화려한 오케스트라 스트링으로 시작하는 이 곡은?',
-    desc: '이민수 작곡가 + 김이나 작사가 콤비의 쌍둥이 명곡! 전주 현악기 선율을 잘 들어보세요.',
+    title: '음악 Q4. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '아이유 - 좋은 날 (Good Day)',
     optionB: '아이유 - 너랑 나 (You & I)',
     answer: 'A',
@@ -212,8 +213,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm5',
     room: 'music',
-    title: '음악 Q5. 애절한 피아노와 스트링 인트로! 버즈의 어느 곡일까요?',
-    desc: '떼창은 완벽하게 할 줄 알지만 전주만 들으면 제목이 헷갈리는 버즈 양대 산맥!',
+    title: '음악 Q5. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '버즈 - 가시',
     optionB: '버즈 - 겁쟁이',
     answer: 'A',
@@ -223,8 +224,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm6',
     room: 'music',
-    title: '음악 Q6. 체리필터의 강렬한 기타와 드럼 사운드! 이 노래는?',
-    desc: '제목에 둘 다 동물이 들어가서 급하게 뛰어가다 반대로 잘못 들어가는 단원 속출 주의!',
+    title: '음악 Q6. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '체리필터 - 낭만고양이',
     optionB: '체리필터 - 오리날다',
     answer: 'A',
@@ -234,8 +235,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm7',
     room: 'music',
-    title: '음악 Q7. 2000년대를 휩쓴 SG워너비의 따스하고 웅장한 전주!',
-    desc: '하모니카와 스트링 선율이 벅차오르는 이 인트로는 어느 곡일까요?',
+    title: '음악 Q7. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: 'SG워너비 - 라라라',
     optionB: 'SG워너비 - 내 사람',
     answer: 'B',
@@ -245,8 +246,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm8',
     room: 'music',
-    title: '음악 Q8. 슬프게 시작하다 후렴에서 급발진하는 다비치의 곡은?',
-    desc: '곡 구조가 쌍둥이처럼 닮은 다비치의 히트곡! 지금 나오는 전주는 어느 쪽일까요?',
+    title: '음악 Q8. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '다비치 - 8282',
     optionB: '다비치 - 사랑과 전쟁',
     answer: 'A',
@@ -256,8 +257,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm9',
     room: 'music',
-    title: '음악 Q9. 지금 들으시는 데이식스(DAY6)의 곡은 A와 B 중 무엇일까요?',
-    desc: '데이식스의 대표 명곡 매치! 지금 나오는 전주를 듣고 A 또는 B 구역으로 이동하세요!',
+    title: '음악 Q9. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '데이식스(DAY6) - 한 페이지가 될 수 있게',
     optionB: '데이식스(DAY6) - 예뻤어',
     answer: 'A',
@@ -267,8 +268,8 @@ const INITIAL_QUIZZES = [
   {
     id: 'm10',
     room: 'music',
-    title: '음악 Q10. 이승철 보컬의 서정적인 인트로 선율! 정확한 곡명은?',
-    desc: '부활의 명곡과 이승철 솔로 명곡의 대결! 마지막까지 집중해서 이동하세요!',
+    title: '음악 Q10. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '부활 - 네버엔딩 스토리',
     optionB: '이승철 - 인연',
     answer: 'A',
@@ -276,7 +277,7 @@ const INITIAL_QUIZZES = [
     duration: 15
   },
 
-  // [파트 2] 합창단 상식 & 단원 저격 & 최신 트렌드 퀴즈 (room: 'person')
+  // [파트 2] 합창단 상식 & 단원 & OX 퀴즈 (room: 'person')
   {
     id: 'p1',
     room: 'person',
@@ -306,6 +307,86 @@ const INITIAL_QUIZZES = [
     optionB: '한자 이름: 많을 다(多) + 거느릴 솔(率)',
     answer: 'A',
     duration: 18
+  },
+  {
+    id: 'p4',
+    room: 'person',
+    title: '합창단 Q4. 표준 피아노 건반의 총 개수는 몇 개일까요?',
+    desc: '흰 건반과 검은 건반을 모두 합친 표준 그랜드 피아노의 총 건반 수! A 또는 B 구역으로 이동하세요!',
+    optionA: '88개',
+    optionB: '76개',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p5',
+    room: 'person',
+    title: '합창단 Q5. "최예진"은 고수(향신료)를 좋아한다.',
+    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p6',
+    room: 'person',
+    title: '합창단 Q6. 지금 들려주는 음의 계이름은 무엇일까요??',
+    desc: '절대음감 & 상대음감 총동원! 들리는 음을 잘 듣고 A 또는 B 구역으로 이동하세요!',
+    optionA: '파(Fa)',
+    optionB: '시(Si)',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p7',
+    room: 'person',
+    title: '합창단 Q7. "이현주"의 발 사이즈는 235mm이다.',
+    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p8',
+    room: 'person',
+    title: "합창단 Q8. '애국가'의 작곡가로 알려진 인물은 누구일까요?",
+    desc: '음악 상식 퀴즈! 정답이라고 생각하는 인물의 구역으로 이동하세요!',
+    optionA: '안익태',
+    optionB: '홍난파',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p9',
+    room: 'person',
+    title: '합창단 Q9. 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
+    desc: 'OX 퀴즈! 직접 해봐도 좋아요! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p10',
+    room: 'person',
+    title: '합창단 Q10. "고태율"의 몸무게는 세 자리이다.',
+    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'A',
+    duration: 15
+  },
+  {
+    id: 'p11',
+    room: 'person',
+    title: "합창단 Q11. 낙타의 등에 볼록하게 솟아 있는 '혹' 속에는 사막을 견디기 위한 물이 가득 차 있다.",
+    desc: 'OX 퀴즈! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'B',
+    duration: 15
   }
 ];
 
@@ -470,13 +551,13 @@ function ensureWalkFramesLoaded(spriteKey) {
   WALK_DIRS.forEach((dir) => {
     for (let f = 0; f < WALK_FRAME_COUNT; f++) {
       const fi = new Image();
-      fi.src = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261127`;
+      fi.src = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261214`;
       AVATAR_WALK_FRAMES[`${spriteKey}_${dir}_${f}`] = fi;
     }
   });
 }
 
-// Helper: get the right walk frame image for a player
+// Helper: get the right walk frame image for a player (fallback to loaded frame 0 in same dir to avoid flicker)
 function getWalkFrame(spriteKey, dir, time, isMoving) {
   if (!WALK_ANIM_CHARS.has(spriteKey)) return null;
   ensureWalkFramesLoaded(spriteKey);
@@ -484,9 +565,13 @@ function getWalkFrame(spriteKey, dir, time, isMoving) {
   const d = dirMap[dir] || 'down';
   // 4-frame cycle at ~8fps when moving, hold frame 0 when idle
   const frameIdx = isMoving ? Math.floor(time * 8) % WALK_FRAME_COUNT : 0;
-  const key = `${spriteKey}_${d}_${frameIdx}`;
-  const img = AVATAR_WALK_FRAMES[key];
-  return (img && img.complete && img.naturalWidth > 0) ? img : null;
+  const img = AVATAR_WALK_FRAMES[`${spriteKey}_${d}_${frameIdx}`];
+  if (img && img.complete && img.naturalWidth > 0) return img;
+  for (let f = 0; f < WALK_FRAME_COUNT; f++) {
+    const fallback = AVATAR_WALK_FRAMES[`${spriteKey}_${d}_${f}`];
+    if (fallback && fallback.complete && fallback.naturalWidth > 0) return fallback;
+  }
+  return null;
 }
 
 // 3.0.1 대기실 배경 이미지 프리로더 (고화질 크리스마스 배경 일러스트)
@@ -1486,12 +1571,12 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz) {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 25px "Noto Sans KR", sans-serif';
   const qTitle = currentQuiz ? currentQuiz.title : '사회자가 곧 다음 퀴즈 문제를 출제합니다!';
-  ctx.fillText(qTitle, MAP_WIDTH / 2, 95);
+  ctx.fillText(qTitle, MAP_WIDTH / 2, 95, 980);
 
   ctx.fillStyle = '#cbd5e1';
   ctx.font = '16px "Noto Sans KR", sans-serif';
   const qDesc = currentQuiz ? currentQuiz.desc : 'A 구역(왼쪽) 또는 B 구역(오른쪽)으로 캐릭터를 이동하여 정답을 선택하세요.';
-  ctx.fillText(qDesc, MAP_WIDTH / 2, 130);
+  ctx.fillText(qDesc, MAP_WIDTH / 2, 130, 980);
 
   // 보기 A vs 보기 B 안내 카드
   if (currentQuiz) {
@@ -1504,7 +1589,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz) {
     ctx.stroke();
     ctx.fillStyle = '#ffe4e6';
     ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
-    ctx.fillText(`🅰️ ${currentQuiz.optionA}`, 345, 178);
+    ctx.fillText(`🅰️ ${currentQuiz.optionA}`, 345, 178, 400);
 
     // B 보기 배지
     ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
@@ -1515,7 +1600,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz) {
     ctx.stroke();
     ctx.fillStyle = '#dbeafe';
     ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
-    ctx.fillText(`🅱️ ${currentQuiz.optionB}`, 855, 178);
+    ctx.fillText(`🅱️ ${currentQuiz.optionB}`, 855, 178, 400);
   }
 
   // ==========================================
@@ -1606,10 +1691,136 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz) {
   }
 }
 
+// 3.4-a 탈락자(관전자) 귀신 캐릭터 렌더러
+function drawGhostAvatar(ctx, player, isMe, time) {
+  const { x, y, dir = 'down', isMoving = false } = player;
+  const floatY = Math.sin(time * 4.2 + (player.seed || 0)) * 6 - 14;
+  const sway = isMoving ? Math.sin(time * 10) * 0.08 : Math.sin(time * 2.5 + (player.seed || 0)) * 0.03;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // 바닥 유령 그림자
+  ctx.fillStyle = isMe ? 'rgba(250, 204, 21, 0.35)' : 'rgba(148, 163, 184, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, isMe ? 26 : 20, isMe ? 10 : 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (isMe) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // 귀신 본체 (반투명 + 은은한 푸른빛 아우라)
+  ctx.translate(0, floatY);
+  ctx.rotate(sway);
+  ctx.globalAlpha = 0.85;
+  ctx.shadowColor = 'rgba(125, 211, 252, 0.75)';
+  ctx.shadowBlur = 14;
+
+  const bodyGrad = ctx.createLinearGradient(0, -68, 0, 6);
+  bodyGrad.addColorStop(0, '#ffffff');
+  bodyGrad.addColorStop(0.65, '#e0f2fe');
+  bodyGrad.addColorStop(1, 'rgba(186, 230, 253, 0.72)');
+
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.9)';
+  ctx.lineWidth = 2.2;
+
+  // 둥근 머리 + 물결 치맛자락
+  ctx.beginPath();
+  ctx.arc(0, -40, 24, Math.PI, 0, false);
+  ctx.lineTo(25, -4);
+  const waveShift = Math.sin(time * 7 + (player.seed || 0)) * 3;
+  ctx.quadraticCurveTo(18, 4 + waveShift, 12, -3);
+  ctx.quadraticCurveTo(6, -9 - waveShift, 0, -2);
+  ctx.quadraticCurveTo(-6, 4 + waveShift, -12, -3);
+  ctx.quadraticCurveTo(-18, -9 - waveShift, -25, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+
+  // 작은 유령 양팔
+  ctx.fillStyle = '#f0f9ff';
+  ctx.beginPath();
+  ctx.ellipse(-25, -24 + Math.sin(time * 6) * 2, 6, 4.5, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(25, -24 - Math.sin(time * 6) * 2, 6, 4.5, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 시선 방향에 맞춘 귀여운 유령 표정
+  if (dir !== 'up') {
+    const eyeShiftX = dir === 'left' ? -6 : dir === 'right' ? 6 : 0;
+    // 볼터치
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-11 + eyeShiftX, -32, 4, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(11 + eyeShiftX, -32, 4, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 눈
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(-7 + eyeShiftX, -38, 3.2, 4.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(7 + eyeShiftX, -38, 3.2, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-8 + eyeShiftX, -39.5, 1.2, 0, Math.PI * 2);
+    ctx.arc(6 + eyeShiftX, -39.5, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 오~ 입
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.ellipse(eyeShiftX, -29, 3, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // 귀신 머리 위 닉네임 배지 & 이모티콘
+  if (player.nickname) {
+    ctx.save();
+    const tagY = y + floatY - 82;
+    if (player.emote) {
+      ctx.font = '24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(player.emote, x, tagY - 22 + Math.sin(time * 8) * 3);
+    }
+    ctx.font = 'bold 15px "Noto Sans KR", sans-serif';
+    const displayNick = `👻 ${player.nickname}`;
+    const textWidth = ctx.measureText(displayNick).width;
+    const pillW = Math.max(64, textWidth + 22);
+    const pillH = 26;
+
+    ctx.fillStyle = isMe ? 'rgba(30, 58, 138, 0.9)' : 'rgba(15, 23, 42, 0.8)';
+    drawRoundedRect(ctx, x - pillW / 2, tagY - pillH / 2, pillW, pillH, 13);
+    ctx.fill();
+    ctx.strokeStyle = isMe ? '#fde047' : 'rgba(148, 163, 184, 0.6)';
+    ctx.lineWidth = isMe ? 2 : 1;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isMe ? '#fef08a' : '#e2e8f0';
+    ctx.fillText(displayNick, x, tagY + 0.5);
+    ctx.restore();
+  }
+}
+
 // 3.4 귀여운 2D SD 아바타 독립 렌더러 (이동/대기/환호/추락 애니메이션 + 동적 닉네임)
 function drawChibiAvatar(ctx, player, isMe, time) {
   const preset = AVATAR_PRESETS.find((p) => p.id === player.avatarId) || AVATAR_PRESETS[0];
   const { x, y, dir = 'down', isMoving = false, status = 'alive', fallProgress = 0, emote = null } = player;
+
+  // 추락 후 관전자(탈락자)는 움직일 수 있는 귀여운 귀신 캐릭터로 렌더링
+  if (status === 'spectator') {
+    drawGhostAvatar(ctx, player, isMe, time);
+    return;
+  }
 
   ctx.save();
 
@@ -1621,11 +1832,6 @@ function drawChibiAvatar(ctx, player, isMe, time) {
     ctx.scale(scale, scale);
   } else {
     ctx.translate(x, y);
-  }
-
-  // 관전자(탈락자) 반투명 처리
-  if (status === 'spectator') {
-    ctx.globalAlpha = 0.42;
   }
 
   // 걷기/대기/환호 애니메이션 오프셋 계산
@@ -1666,8 +1872,7 @@ function drawChibiAvatar(ctx, player, isMe, time) {
 
     if (isSpriteLoaded) {
       ctx.save();
-      if (dir === 'left') ctx.scale(-1, 1);
-      // 2.5D 생동감 있는 걷기 기울기 & 바운스 연출 (단일 스프라이트 캐릭터용)
+      // 2.5D 생동감 있는 걷기 기울기 & 바운스 연출 (단일 스프라이트 폴백용)
       if (isMoving) {
         const tilt = Math.sin(time * 14) * 0.08;
         ctx.rotate(tilt);
@@ -1966,7 +2171,17 @@ function createInitialBots() {
 // ==========================================
 export default function App() {
   // 화면 모드: 'player' (참가자 /), 'admin' (사회자 /admin), 'screen' (행사장 스크린 /screen)
-  const [viewMode, setViewMode] = useState('player');
+  const [viewMode, setViewMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = params.get('mode');
+      const hash = window.location.hash.replace('#', '');
+      const path = window.location.pathname;
+      if (modeParam === 'admin' || hash === 'admin' || path.endsWith('/admin')) return 'admin';
+      if (modeParam === 'screen' || hash === 'screen' || path.endsWith('/screen')) return 'screen';
+    }
+    return 'player';
+  });
   const [user, setUser] = useState(null);
 
   // 참가자 본인 프로필 및 입장 상태
@@ -1998,6 +2213,7 @@ export default function App() {
     currentQuizId: 'm1',
     timer: 15,
     maxTimer: 15,
+    timerPaused: false,       // 타이머 일시정지 여부
     autoMode: false,          // 사회자 자동 진행 여부
     trapdoorOpen: false,
     trapdoorProgress: 0,
@@ -2006,6 +2222,7 @@ export default function App() {
     winnerBonus: 50,
     lastWinnerName: '',
   });
+  const [questionDuration, setQuestionDuration] = useState(15);
 
   // 참가자 전체 목록 (기본은 빈 배열 - 실제 로그인한 단원들만 실시간으로 등장하여 활동합니다)
   const [players, setPlayers] = useState([]);
@@ -2057,8 +2274,8 @@ export default function App() {
       if (p.isBot && !botsEnabled) return;
       // 2. 닉네임 없는 더미 차단
       if (!p.nickname) return;
-      // 3. 내 자신은 로그인 완료 전까지 렌더링 제외 (스크린 모드 제외)
-      if (p.id === myId && !hasJoined && viewMode !== 'screen') return;
+      // 3. 내 자신은 로그인 완료 전까지 렌더링 제외 (참가자 모드일 때만)
+      if (p.id === myId && !hasJoined && viewMode === 'player') return;
       // 4. 실제 로그인한 단원은 가만히 있어도 절대 사라지지 않도록 시간 기반 자동 제외 제거
 
       // 5. 동일 닉네임은 무조건 최신 활동 세션 1개만 허용
@@ -2214,6 +2431,7 @@ export default function App() {
                 wins: rp.wins !== undefined ? rp.wins : current.wins,
                 correctCount: rp.correctCount !== undefined ? rp.correctCount : current.correctCount,
                 status: rp.status || current.status,
+                fallProgress: rp.fallProgress !== undefined ? rp.fallProgress : current.fallProgress,
                 lastActive: Date.now()
               });
             } else {
@@ -2296,12 +2514,17 @@ export default function App() {
     return false;
   }, []);
 
-  // 로컬 스토리지에서 이전 입력 정보 복원 (자동 입장은 하지 않고 입력 필드 편의만 제공)
+  // 로컬 스토리지에서 이전 입력 정보 복원 (관리자 세션이면 바로 화면 제어 모드로 전환)
   useEffect(() => {
     try {
       const saved = localStorage.getItem('hanwoori_user_profile');
       if (saved) {
-        const { name, phone, avatarId } = JSON.parse(saved);
+        const { name, phone, avatarId, isAdmin } = JSON.parse(saved);
+        if (isAdmin) {
+          setAdminUnlocked(true);
+          setViewMode((prev) => (prev === 'player' ? 'admin' : prev));
+          return;
+        }
         if (name) {
           setUserNameInput(name);
           setPhoneLast4Input(phone || '');
@@ -2315,6 +2538,37 @@ export default function App() {
       console.warn('Profile restore error:', e);
     }
   }, []);
+
+  // 방 이동(activeRoom 변경) 시 원격 참가자 기기도 상태 초기화 및 위치 동기화
+  const prevActiveRoomRef = useRef(gameState.activeRoom);
+  useEffect(() => {
+    if (prevActiveRoomRef.current === gameState.activeRoom) return;
+    prevActiveRoomRef.current = gameState.activeRoom;
+    if (!hasJoined || viewMode !== 'player' || !myId) return;
+
+    const nextRoom = gameState.activeRoom;
+    setPlayers((prev) =>
+      prev.map((p) => {
+        if (p.id !== myId) return p;
+        const spawnX = nextRoom === 'lobby' ? 580 + (Math.random() * 80 - 40) : 520 + (Math.random() * 160 - 80);
+        const spawnY = nextRoom === 'lobby' ? 630 + (Math.random() * 40 - 20) : 440 + (Math.random() * 100 - 50);
+        const updated = {
+          ...p,
+          room: nextRoom,
+          status: 'alive',
+          fallProgress: 0,
+          selectedChoice: null,
+          targetX: null,
+          targetY: null,
+          x: spawnX,
+          y: spawnY,
+          dir: 'down'
+        };
+        syncPlayerToFirestore(updated, true);
+        return updated;
+      })
+    );
+  }, [gameState.activeRoom, hasJoined, viewMode, myId, syncPlayerToFirestore]);
 
   // 로그인 화면에서 [이름 - 휴대폰 뒷번호] 입력 후 단원 명단 검증 및 입장
   const handleLoginSubmit = (e) => {
@@ -2349,9 +2603,25 @@ export default function App() {
       }
     }
 
-    // 관리자(김석준 - 2918) 로그인 시 관리자 권한 활성화
+    // 관리자(김석준 - 2918)는 캐릭터로 입장하지 않고 바로 화면 제어(/admin) 모드로 전환
     if (member.isAdmin) {
+      const adminPlayerId = `u_${cleanPhone || member.phone}_${member.name}`;
       setAdminUnlocked(true);
+      setHasJoined(false);
+      setViewMode('admin');
+      setPlayers((prev) => prev.filter((p) => p.id !== adminPlayerId && p.nickname !== member.name));
+      if (db && user) {
+        remove(ref(db, `hanwoori_party_players/${adminPlayerId}`)).catch(() => {});
+      }
+      try {
+        localStorage.setItem('hanwoori_user_profile', JSON.stringify({
+          name: member.name,
+          isAdmin: true
+        }));
+      } catch (err) {}
+      soundFX.playSelect();
+      alert(`환영합니다, 관리자 ${member.name}님!\n캐릭터 입장 없이 바로 사회자 화면 제어(/admin) 모드로 전환되었습니다.`);
+      return;
     }
 
     const assignedAvatarId = loginAvatarId || member.avatarId || AVATAR_PRESETS[0].id;
@@ -2392,7 +2662,7 @@ export default function App() {
             y: 650 + (Math.random() * 40 - 20),
             targetX: null,
             targetY: null,
-            dir: 'up',
+            dir: 'down',
             isMoving: false,
             status: 'alive',
             fallProgress: 0,
@@ -2482,11 +2752,17 @@ export default function App() {
     };
   }, []);
 
-  // 화면(캔버스) 직접 터치/클릭 시 해당 위치로 자동 이동
+  // 화면(캔버스) 직접 터치/클릭 시 해당 위치로 자동 이동 (귀신 관전자도 자유 이동 가능)
   const handleCanvasPointerDown = (e) => {
-    if (!hasJoined || viewMode === 'screen') return;
-    if (!myPlayer || myPlayer.status !== 'alive') return;
-    if (gameState.activeRoom !== 'lobby' && (gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed')) return;
+    if (!hasJoined || viewMode !== 'player') return;
+    if (!myPlayer || (myPlayer.status !== 'alive' && myPlayer.status !== 'spectator')) return;
+    if (
+      myPlayer.status === 'alive' &&
+      gameState.activeRoom !== 'lobby' &&
+      (gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed')
+    ) {
+      return;
+    }
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -2570,69 +2846,115 @@ export default function App() {
   // ==========================================
   // 7. QUIZ TIMER & SERVER AUTHORITATIVE JUDGE
   // ==========================================
-  // 정답 공개 및 오답 구역 바닥 개방 (서버 판정)
+  const syncPlayerFieldsToRtdb = useCallback((playerId, fields) => {
+    if (!db || !user || !playerId) return;
+    if (viewMode !== 'admin' && playerId !== myId) return;
+    const clean = Object.fromEntries(
+      Object.entries(fields).filter(([, v]) => v !== undefined)
+    );
+    update(ref(db, `hanwoori_party_players/${playerId}`), clean).catch((err) =>
+      console.warn('Player RTDB field sync error:', err)
+    );
+  }, [user, viewMode, myId]);
+
+  // 정답 공개 및 오답 구역 바닥 개방 (사전문제는 점수 미반영 & 탈락자 자동 부활)
   const executeRevealAndEliminate = useCallback(() => {
     const ans = currentQuiz?.answer || 'A';
+    const isWarmup = Boolean(currentQuiz?.isWarmup || currentQuiz?.id === 'm0');
     soundFX.playTrapdoorDrop();
 
     broadcastState((prev) => ({
       ...prev,
       quizPhase: 'revealed',
+      timerPaused: false,
       trapdoorOpen: true,
       trapdoorProgress: 1
     }));
 
-    setPlayers((prevPlayers) => {
-      // 현재 퀴즈방에 살아있는 참가자들 확인
-      const aliveInRoom = prevPlayers.filter((p) => p.status === 'alive');
-      // 서버가 각 캐릭터의 최종 구역(A: x < 580, B: x > 620)을 기준으로 엄격 판정
-      const survivors = aliveInRoom.filter((p) => {
-        const zone = p.x < 580 ? 'A' : p.x > 620 ? 'B' : 'NONE';
-        return zone === ans;
-      });
+    const snapshotPlayers = playersRef.current;
+    const revealedList = snapshotPlayers.map((p) => {
+      if (p.status !== 'alive') return p;
+      const finalZone = p.x < 580 ? 'A' : p.x > 620 ? 'B' : 'NONE';
+      const isCorrect = finalZone === ans;
 
-      return prevPlayers.map((p) => {
-        if (p.status !== 'alive') return p;
-        const finalZone = p.x < 580 ? 'A' : p.x > 620 ? 'B' : 'NONE';
-        const isCorrect = finalZone === ans;
-
-        if (isCorrect) {
-          return {
-            ...p,
-            status: 'cheering',
-            selectedChoice: finalZone,
-            score: p.score + (gameState.scorePerCorrect || 10),
-            correctCount: p.correctCount + 1,
-            emote: '🎉'
-          };
-        } else {
-          return {
-            ...p,
-            status: 'falling',
-            selectedChoice: finalZone,
-            fallProgress: 0.02,
-            emote: '😱'
-          };
-        }
-      });
+      if (isCorrect) {
+        return {
+          ...p,
+          status: 'cheering',
+          selectedChoice: finalZone,
+          score: isWarmup ? (p.score || 0) : (p.score || 0) + (gameState.scorePerCorrect || 10),
+          correctCount: isWarmup ? (p.correctCount || 0) : (p.correctCount || 0) + 1,
+          emote: '🎉'
+        };
+      }
+      return {
+        ...p,
+        status: 'falling',
+        selectedChoice: finalZone,
+        fallProgress: 0.02,
+        emote: '😱'
+      };
     });
 
-    // 2.6초 후 추락한 오답자들을 관전자 모드로 전환하고 생존자 수 체크
-    setTimeout(() => {
-      setPlayers((prevPlayers) => {
-        const updated = prevPlayers.map((p) => {
-          if (p.status === 'falling') {
-            return { ...p, status: 'spectator', fallProgress: 1, isMoving: false, targetX: null, targetY: null };
-          }
-          if (p.status === 'cheering') {
-            return { ...p, status: 'alive', emote: null };
-          }
-          return p;
+    setPlayers(revealedList);
+    revealedList.forEach((p) => {
+      if (!p.isBot) {
+        syncPlayerFieldsToRtdb(p.id, {
+          status: p.status,
+          score: p.score,
+          correctCount: p.correctCount,
+          fallProgress: p.fallProgress ?? 0,
+          selectedChoice: p.selectedChoice ?? null
         });
+      }
+    });
 
-        const remainingAlive = updated.filter((p) => p.status === 'alive');
+    // 2.6초 후 추락한 오답자들을 귀신(관전자)으로 전환 (사전문제는 전원 부활!)
+    setTimeout(() => {
+      const latest = playersRef.current;
+      let nextPlayers = latest.map((p) => {
+        if (p.status === 'falling') {
+          if (isWarmup) {
+            return {
+              ...p,
+              status: 'alive',
+              fallProgress: 0,
+              isMoving: false,
+              selectedChoice: null,
+              targetX: null,
+              targetY: null,
+              x: 420 + Math.random() * 360,
+              y: 420 + Math.random() * 180,
+              emote: '✨'
+            };
+          }
+          return {
+            ...p,
+            status: 'spectator',
+            fallProgress: 1,
+            isMoving: false,
+            selectedChoice: null,
+            targetX: null,
+            targetY: null,
+            emote: null
+          };
+        }
+        if (p.status === 'cheering') {
+          return { ...p, status: 'alive', emote: null };
+        }
+        return p;
+      });
+
+      if (isWarmup) {
+        broadcastState((st) => ({
+          ...st,
+          quizPhase: 'waiting',
+          trapdoorOpen: false,
+          trapdoorProgress: 0
+        }));
+      } else {
+        const remainingAlive = nextPlayers.filter((p) => p.status === 'alive');
         if (remainingAlive.length === 1) {
-          // 최후의 생존자 1명 결정 -> 즉시 우승 처리!
           const winner = remainingAlive[0];
           soundFX.playFanfare();
           broadcastState((st) => ({
@@ -2640,24 +2962,38 @@ export default function App() {
             quizPhase: 'winner',
             lastWinnerName: winner.nickname
           }));
-          return updated.map((p) =>
+          nextPlayers = nextPlayers.map((p) =>
             p.id === winner.id
-              ? { ...p, score: p.score + (gameState.winnerBonus || 50), wins: p.wins + 1, emote: '👑' }
+              ? { ...p, score: (p.score || 0) + (gameState.winnerBonus || 50), wins: (p.wins || 0) + 1, emote: '👑' }
               : p
           );
         }
-        return updated;
+      }
+
+      setPlayers(nextPlayers);
+      nextPlayers.forEach((p) => {
+        if (!p.isBot) {
+          syncPlayerFieldsToRtdb(p.id, {
+            status: p.status,
+            score: p.score,
+            wins: p.wins ?? 0,
+            correctCount: p.correctCount ?? 0,
+            fallProgress: p.fallProgress ?? 0,
+            selectedChoice: p.selectedChoice ?? null,
+            ...(isWarmup ? { x: Math.round(p.x), y: Math.round(p.y) } : {})
+          });
+        }
       });
     }, 2600);
-  }, [currentQuiz, broadcastState, gameState.scorePerCorrect, gameState.winnerBonus]);
+  }, [currentQuiz, broadcastState, gameState.scorePerCorrect, gameState.winnerBonus, syncPlayerFieldsToRtdb]);
 
-  // 1초 타이머 루프
+  // 1초 타이머 루프 (일시정지 지원)
   useEffect(() => {
-    if (gameState.quizPhase !== 'question') return;
+    if (gameState.quizPhase !== 'question' || gameState.timerPaused) return;
 
     const interval = setInterval(() => {
       setGameState((prev) => {
-        if (prev.quizPhase !== 'question') return prev;
+        if (prev.quizPhase !== 'question' || prev.timerPaused) return prev;
         if (prev.timer > 1) {
           soundFX.playTick(prev.timer <= 4);
           return { ...prev, timer: prev.timer - 1 };
@@ -2673,7 +3009,7 @@ export default function App() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [gameState.quizPhase, executeRevealAndEliminate]);
+  }, [gameState.quizPhase, gameState.timerPaused, executeRevealAndEliminate]);
 
   // ==========================================
   // 8. 60FPS GAME ANIMATION & BOT AI LOOP
@@ -2717,8 +3053,8 @@ export default function App() {
             return { ...p, fallProgress: Math.min(1, (p.fallProgress || 0) + dt * 0.75) };
           }
 
-          // 관전자이거나 선택 잠금 시간이면 이동 불가
-          if (p.status === 'spectator' || isMovementLocked) {
+          // 선택 잠금 시간에는 생존자만 이동 제한 (귀신 관전자는 자유롭게 이동 가능!)
+          if (isMovementLocked && p.status !== 'spectator') {
             if (p.isMoving) {
               stateChanged = true;
               return { ...p, isMoving: false };
@@ -2733,8 +3069,8 @@ export default function App() {
 
           // 1) 내 캐릭터 조작 처리
           if (p.id === myId) {
-            if (!hasJoined && viewMode !== 'screen') {
-              return p; // 로그인 전에는 맵에서 이동하지 않음
+            if (!hasJoined || viewMode !== 'player') {
+              return p; // 로그인 전이나 관리자/스크린 모드에서는 맵에서 내 캐릭터 이동 안 함
             }
             if (hasManualInput) {
               // 수동 조작 시 자동 이동(targetX/Y) 즉시 취소
@@ -2782,7 +3118,7 @@ export default function App() {
               }
             }
           }
-          // 3) 다른 실제 단원(원격 플레이어): 60fps 부드러운 위치 보간 (Lerp)
+          // 3) 다른 실제 단원(원격 플레이어): 60fps 부드러운 위치 보간 (Lerp) + 실제 이동 방향 보정
           else if (p.netX !== undefined && p.netY !== undefined) {
             const dx = p.netX - p.x;
             const dy = p.netY - p.y;
@@ -2790,11 +3126,25 @@ export default function App() {
             if (dist > 0.5) {
               stateChanged = true;
               const alpha = Math.min(1, dt * 15);
+              let remoteDir = p.dir || 'down';
+              if (dist > 2) {
+                if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
+                  remoteDir = dx > 0 ? 'right' : 'left';
+                } else {
+                  remoteDir = dy > 0 ? 'down' : 'up';
+                }
+              }
               return {
                 ...p,
                 x: dist > 180 ? p.netX : p.x + dx * alpha,
-                y: dist > 180 ? p.netY : p.y + dy * alpha
+                y: dist > 180 ? p.netY : p.y + dy * alpha,
+                dir: remoteDir,
+                isMoving: dist > 1.5
               };
+            }
+            if (p.isMoving) {
+              stateChanged = true;
+              return { ...p, isMoving: false };
             }
             return p;
           }
@@ -2829,17 +3179,28 @@ export default function App() {
             }
           }
 
-          // 바라보는 방향 계산
-          let dir = p.dir;
-          if (Math.abs(vx) > Math.abs(vy)) {
-            dir = vx > 0 ? 'right' : 'left';
-          } else if (Math.abs(vy) > 0) {
-            dir = vy > 0 ? 'down' : 'up';
+          // 바라보는 방향 계산 (충돌 슬라이딩 후 실제 이동량 기준, 좌우 이동 우선 보정)
+          const adx = nx - p.x;
+          const ady = ny - p.y;
+          let dir = p.dir || 'down';
+          if (Math.abs(adx) > 0.01 || Math.abs(ady) > 0.01) {
+            if (Math.abs(adx) >= Math.abs(ady) * 0.85) {
+              dir = adx > 0 ? 'right' : 'left';
+            } else {
+              dir = ady > 0 ? 'down' : 'up';
+            }
+          } else if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
+            if (Math.abs(vx) >= Math.abs(vy) * 0.85) {
+              dir = vx > 0 ? 'right' : 'left';
+            } else {
+              dir = vy > 0 ? 'down' : 'up';
+            }
           }
 
-          // 로비에서 열린 퀴즈방 출입문 포털에 도달했는지 체크
+          // 로비에서 열린 퀴즈방 출입문 포털에 도달했는지 체크 (생존자만 자동 입장)
           if (
             p.id === myId &&
+            p.status === 'alive' &&
             gameState.activeRoom === 'lobby' &&
             gameState.openRoom !== 'none'
           ) {
@@ -2854,7 +3215,7 @@ export default function App() {
           }
 
           const selectedChoice =
-            gameState.activeRoom !== 'lobby'
+            p.status === 'alive' && gameState.activeRoom !== 'lobby'
               ? nx < 580
                 ? 'A'
                 : nx > 620
@@ -2890,7 +3251,7 @@ export default function App() {
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const isMobileViewport = rect.width > 0 && rect.width < 640 && viewMode !== 'screen';
+        const isMobileViewport = rect.width > 0 && rect.width < 640 && viewMode === 'player';
         const targetCanvasW = isMobileViewport ? Math.max(360, Math.round(rect.width * 1.5)) : MAP_WIDTH;
         const targetCanvasH = isMobileViewport ? Math.max(420, Math.round(rect.height * 1.5)) : MAP_HEIGHT;
 
@@ -3002,36 +3363,51 @@ export default function App() {
   const handleEnterQuizRoom = (roomKey) => {
     soundFX.playSelect();
     const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
+    const nextDur = firstRoomQuiz.duration || 15;
+    setQuestionDuration(nextDur);
     broadcastState({
       activeRoom: roomKey,
       openRoom: roomKey,
       quizPhase: 'waiting',
       currentQuizId: firstRoomQuiz.id,
-      timer: firstRoomQuiz.duration || 15,
-      maxTimer: firstRoomQuiz.duration || 15,
+      timer: nextDur,
+      maxTimer: nextDur,
+      timerPaused: false,
       trapdoorOpen: false,
       trapdoorProgress: 0
     });
 
     // 참가자들을 퀴즈방 중앙 대기 위치로 배치
-    setPlayers((prev) =>
-      prev.map((p, i) => ({
-        ...p,
-        room: roomKey,
-        status: 'alive',
-        fallProgress: 0,
-        selectedChoice: null,
-        targetX: null,
-        targetY: null,
-        x: 340 + (i % 6) * 100 + (Math.random() * 20 - 10),
-        y: 380 + Math.floor(i / 6) * 95
-      }))
-    );
+    const entered = playersRef.current.map((p, i) => ({
+      ...p,
+      room: roomKey,
+      status: 'alive',
+      fallProgress: 0,
+      selectedChoice: null,
+      targetX: null,
+      targetY: null,
+      x: 340 + (i % 6) * 100 + (Math.random() * 20 - 10),
+      y: 380 + Math.floor(i / 6) * 95
+    }));
+    setPlayers(entered);
+    entered.forEach((p) => {
+      if (!p.isBot) {
+        syncPlayerFieldsToRtdb(p.id, {
+          room: roomKey,
+          status: 'alive',
+          fallProgress: 0,
+          selectedChoice: null,
+          x: Math.round(p.x),
+          y: Math.round(p.y)
+        });
+      }
+    });
   };
 
-  // 문제 시작 & 카운트다운 시작
-  const handleStartQuestion = (quizId = gameState.currentQuizId) => {
+  // 문제 시작 & 카운트다운 시작 (관리자가 조절한 제한시간 적용)
+  const handleStartQuestion = (quizId = gameState.currentQuizId, customSec = null) => {
     const targetQuiz = quizzes.find((q) => q.id === quizId) || currentQuiz;
+    const duration = Math.max(3, Math.min(180, Number(customSec ?? questionDuration ?? targetQuiz.duration ?? 15)));
     soundFX.playSelect();
     if (targetQuiz.room === 'music' && targetQuiz.melodyId) {
       soundFX.playSampleMelody(targetQuiz.melodyId);
@@ -3040,8 +3416,9 @@ export default function App() {
     broadcastState({
       currentQuizId: targetQuiz.id,
       quizPhase: 'question',
-      timer: targetQuiz.duration || 15,
-      maxTimer: targetQuiz.duration || 15,
+      timer: duration,
+      maxTimer: duration,
+      timerPaused: false,
       trapdoorOpen: false,
       trapdoorProgress: 0
     });
@@ -3061,51 +3438,105 @@ export default function App() {
     );
   };
 
+  // 사회자 실시간 타이머 조절 (-5초 / +5초 / 일시정지 / 즉시 마감)
+  const handleAdjustTimer = (deltaSec) => {
+    soundFX.playSelect();
+    if (gameState.quizPhase === 'question') {
+      const nextTimer = Math.max(1, Math.min(180, (gameState.timer || 0) + deltaSec));
+      broadcastState({
+        timer: nextTimer,
+        maxTimer: Math.max(gameState.maxTimer || 15, nextTimer)
+      });
+    } else {
+      const nextDur = Math.max(5, Math.min(180, (Number(questionDuration) || 15) + deltaSec));
+      setQuestionDuration(nextDur);
+      broadcastState({ timer: nextDur, maxTimer: nextDur });
+    }
+  };
+
+  const handleToggleTimerPause = () => {
+    soundFX.playSelect();
+    broadcastState({ timerPaused: !gameState.timerPaused });
+  };
+
+  const handleForceLockTimer = () => {
+    soundFX.playTick(true);
+    broadcastState({ timer: 0, timerPaused: false, quizPhase: 'locked' });
+  };
+
   // 전원 탈락 시 직전 생존자 부활 (예외 규칙 대응)
   const handleReviveAllInRoom = () => {
     soundFX.playFanfare();
-    setPlayers((prev) =>
-      prev.map((p) => ({
-        ...p,
-        status: 'alive',
-        fallProgress: 0,
-        x: 360 + Math.random() * 480,
-        y: 380 + Math.random() * 260,
-        targetX: null,
-        targetY: null
-      }))
-    );
+    const revived = playersRef.current.map((p) => ({
+      ...p,
+      status: 'alive',
+      fallProgress: 0,
+      x: 360 + Math.random() * 480,
+      y: 380 + Math.random() * 260,
+      targetX: null,
+      targetY: null
+    }));
+    setPlayers(revived);
+    revived.forEach((p) => {
+      if (!p.isBot) {
+        syncPlayerFieldsToRtdb(p.id, {
+          status: 'alive',
+          fallProgress: 0,
+          x: Math.round(p.x),
+          y: Math.round(p.y)
+        });
+      }
+    });
     broadcastState({
       quizPhase: 'waiting',
+      timerPaused: false,
       trapdoorOpen: false,
       trapdoorProgress: 0
     });
   };
 
-  // 사회자 수동 개별 단원 즉시 탈락(바닥 추락!) 또는 부활 버튼 핸들러
+  // 사회자 수동 개별 단원 즉시 탈락(바닥 추락 -> 귀신!) 또는 부활 버튼 핸들러
   const handleTogglePlayerEliminate = (targetPlayerId) => {
-    setPlayers((prev) =>
-      prev.map((p) => {
-        if (p.id !== targetPlayerId) return p;
-        if (p.status === 'alive' || p.status === 'cheering') {
-          soundFX.playTrapdoorDrop();
-          // 2.2초 후 관전자로 전환
-          setTimeout(() => {
-            setPlayers((curr) =>
-              curr.map((item) =>
-                item.id === targetPlayerId && item.status === 'falling'
-                  ? { ...item, status: 'spectator', fallProgress: 1, isMoving: false }
-                  : item
-              )
-            );
-          }, 2200);
-          return { ...p, status: 'falling', fallProgress: 0.05, emote: '😱', isMoving: false, targetX: null, targetY: null };
-        } else {
-          soundFX.playSelect();
-          return { ...p, status: 'alive', fallProgress: 0, emote: '✨', x: 600, y: 480 };
+    const target = playersRef.current.find((p) => p.id === targetPlayerId);
+    if (!target) return;
+    if (target.status === 'alive' || target.status === 'cheering') {
+      soundFX.playTrapdoorDrop();
+      setPlayers((prev) =>
+        prev.map((p) =>
+          p.id === targetPlayerId
+            ? { ...p, status: 'falling', fallProgress: 0.05, emote: '😱', isMoving: false, targetX: null, targetY: null }
+            : p
+        )
+      );
+      if (!target.isBot) {
+        syncPlayerFieldsToRtdb(targetPlayerId, { status: 'falling', fallProgress: 0.05 });
+      }
+      // 2.2초 후 귀신(관전자)으로 전환
+      setTimeout(() => {
+        setPlayers((curr) =>
+          curr.map((item) =>
+            item.id === targetPlayerId && item.status === 'falling'
+              ? { ...item, status: 'spectator', fallProgress: 1, isMoving: false, emote: null }
+              : item
+          )
+        );
+        if (!target.isBot) {
+          syncPlayerFieldsToRtdb(targetPlayerId, { status: 'spectator', fallProgress: 1 });
         }
-      })
-    );
+      }, 2200);
+    } else {
+      soundFX.playSelect();
+      setPlayers((prev) =>
+        prev.map((p) =>
+          p.id === targetPlayerId
+            ? { ...p, status: 'alive', fallProgress: 0, emote: '✨', x: 600, y: 480 }
+            : p
+        )
+      );
+      if (!target.isBot) {
+        syncPlayerFieldsToRtdb(targetPlayerId, { status: 'alive', fallProgress: 0, x: 600, y: 480 });
+      }
+    }
   };
 
   // 사회자 개별 단원 점수 수정 (직접 입력 또는 +/- 증감) & RTDB 즉시 반영
@@ -3162,24 +3593,37 @@ export default function App() {
     broadcastState({
       activeRoom: 'lobby',
       quizPhase: 'waiting',
+      timerPaused: false,
       trapdoorOpen: false,
       trapdoorProgress: 0
     });
 
-    setPlayers((prev) =>
-      prev.map((p, idx) => ({
-        ...p,
-        room: 'lobby',
-        status: 'alive',
-        fallProgress: 0,
-        selectedChoice: null,
-        targetX: null,
-        targetY: null,
-        gamesPlayed: p.gamesPlayed + 1,
-        x: 240 + (idx % 6) * 135,
-        y: 440 + Math.floor(idx / 6) * 95
-      }))
-    );
+    const lobbyPlayers = playersRef.current.map((p, idx) => ({
+      ...p,
+      room: 'lobby',
+      status: 'alive',
+      fallProgress: 0,
+      selectedChoice: null,
+      targetX: null,
+      targetY: null,
+      gamesPlayed: (p.gamesPlayed || 0) + 1,
+      x: 240 + (idx % 6) * 135,
+      y: 440 + Math.floor(idx / 6) * 95
+    }));
+    setPlayers(lobbyPlayers);
+    lobbyPlayers.forEach((p) => {
+      if (!p.isBot) {
+        syncPlayerFieldsToRtdb(p.id, {
+          room: 'lobby',
+          status: 'alive',
+          fallProgress: 0,
+          selectedChoice: null,
+          gamesPlayed: p.gamesPlayed,
+          x: Math.round(p.x),
+          y: Math.round(p.y)
+        });
+      }
+    });
   };
 
   // 새 퀴즈 등록
@@ -3410,7 +3854,9 @@ export default function App() {
                 >
                   <span>⏱️ {gameState.timer}초</span>
                   <span className="text-[11px] font-normal text-stone-300">
-                    ({gameState.quizPhase === 'question'
+                    ({gameState.timerPaused
+                      ? '일시정지'
+                      : gameState.quizPhase === 'question'
                       ? '선택 중'
                       : gameState.quizPhase === 'locked'
                       ? '이동 잠금!'
@@ -3420,6 +3866,11 @@ export default function App() {
                       ? '우승자 탄생!'
                       : '대기중'})
                   </span>
+                  {currentQuiz?.isWarmup && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 text-[10px] font-bold">
+                      사전연습
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -3429,8 +3880,8 @@ export default function App() {
                   <span className="font-bold text-amber-300">{myPlayer.nickname}</span>
                   <span className="text-emerald-400 font-bold">{myPlayer.score}점</span>
                   {myPlayer.status === 'spectator' && (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px]">
-                      👻 관전
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/30 text-sky-200 text-[10px]">
+                      👻 귀신 (이동 가능)
                     </span>
                   )}
                 </div>
@@ -3519,7 +3970,7 @@ export default function App() {
           {/* ==========================================
               BOTTOM COMPACT BAR (터치 이동 시 D-Pad 제거로 맵 공간 극대화 + 빠른 이동 & 감정표현)
           ========================================== */}
-          {viewMode !== 'screen' && (
+          {viewMode === 'player' && (
             <div className="w-full max-w-[1100px] mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5 bg-stone-900/90 border border-stone-800 p-2.5 sm:p-3 rounded-2xl">
 
               {/* 2) 로비 포털 원클릭 이동 & 감정표현 버튼 */}
@@ -3695,15 +4146,118 @@ export default function App() {
 
               <select
                 value={gameState.currentQuizId}
-                onChange={(e) => broadcastState({ currentQuizId: e.target.value })}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  const picked = quizzes.find((q) => q.id === nextId);
+                  if (picked) setQuestionDuration(picked.duration || 15);
+                  broadcastState({ currentQuizId: nextId });
+                }}
                 className="w-full px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-xs text-white"
               >
                 {quizzes.map((q) => (
                   <option key={q.id} value={q.id}>
-                    [{q.room === 'music' ? '음악' : '인물'}] {q.title} (정답:{q.answer})
+                    [{q.room === 'music' ? '음악' : '인물'}{q.isWarmup ? '·연습' : ''}] {q.room === 'music' ? `${q.id.toUpperCase()} (${q.optionA} vs ${q.optionB})` : q.title} (정답:{q.answer})
                   </option>
                 ))}
               </select>
+
+              {currentQuiz?.isWarmup && (
+                <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[11px] font-semibold">
+                  ※ 사전문제: 점수가 추가되지 않으며, 추락한 단원도 2.6초 후 자동 부활합니다.
+                </div>
+              )}
+
+              {/* 타이머 시간 설정 & 실시간 조절 바 */}
+              <div className="p-2.5 rounded-xl bg-stone-900/90 border border-stone-800 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-amber-300">
+                    ⏱️ 타이머 설정 {gameState.quizPhase === 'question' ? `(남은시간 ${gameState.timer}초)` : `(기본 ${questionDuration}초)`}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[10, 15, 20, 30].map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => {
+                          setQuestionDuration(sec);
+                          if (gameState.quizPhase !== 'question') {
+                            broadcastState({ timer: sec, maxTimer: sec });
+                          }
+                        }}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition ${
+                          questionDuration === sec
+                            ? 'bg-amber-500 text-stone-950 border-amber-300'
+                            : 'bg-stone-800 text-stone-300 border-stone-700 hover:bg-stone-700'
+                        }`}
+                      >
+                        {sec}초
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustTimer(-5)}
+                    className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-[11px] font-bold"
+                  >
+                    -5초
+                  </button>
+                  <input
+                    type="number"
+                    min="3"
+                    max="180"
+                    value={gameState.quizPhase === 'question' ? gameState.timer : questionDuration}
+                    onChange={(e) => {
+                      const v = Math.max(3, Math.min(180, Number(e.target.value) || 15));
+                      if (gameState.quizPhase === 'question') {
+                        broadcastState({ timer: v, maxTimer: Math.max(gameState.maxTimer || 15, v) });
+                      } else {
+                        setQuestionDuration(v);
+                        broadcastState({ timer: v, maxTimer: v });
+                      }
+                    }}
+                    className="w-14 px-1.5 py-1 rounded-lg bg-stone-950 border border-stone-700 text-center text-xs font-bold text-amber-300"
+                    aria-label="타이머 초 설정"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAdjustTimer(5)}
+                    className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 text-[11px] font-bold"
+                  >
+                    +5초
+                  </button>
+                  {gameState.quizPhase === 'question' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleAdjustTimer(10)}
+                        className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 text-[11px] font-bold"
+                      >
+                        +10초
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleToggleTimerPause}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                          gameState.timerPaused
+                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                            : 'bg-amber-500/20 border-amber-500/40 text-amber-200'
+                        }`}
+                      >
+                        {gameState.timerPaused ? '▶️ 재개' : '⏸️ 정지'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleForceLockTimer}
+                        className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-[11px] font-bold"
+                      >
+                        ⏹️ 즉시마감
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -3868,7 +4422,7 @@ export default function App() {
               <h3 className="text-xs font-bold text-amber-300 flex items-center gap-1">
                 <Plus className="w-4 h-4" /> 새 퀴즈 문제 추가
               </h3>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 <select
                   value={newQuizForm.room}
                   onChange={(e) => setNewQuizForm({ ...newQuizForm, room: e.target.value })}
@@ -3885,6 +4439,18 @@ export default function App() {
                   <option value="A">정답: A 구역</option>
                   <option value="B">정답: B 구역</option>
                 </select>
+                <div className="flex items-center gap-1 bg-stone-900 border border-stone-700 rounded-lg px-2">
+                  <input
+                    type="number"
+                    min="3"
+                    max="180"
+                    value={newQuizForm.duration}
+                    onChange={(e) => setNewQuizForm({ ...newQuizForm, duration: Math.max(3, Math.min(180, Number(e.target.value) || 15)) })}
+                    className="w-full bg-transparent text-xs text-amber-300 font-bold text-center focus:outline-none"
+                    aria-label="새 문제 제한시간"
+                  />
+                  <span className="text-[10px] text-stone-400 shrink-0">초</span>
+                </div>
               </div>
               <input
                 type="text"
@@ -3923,9 +4489,9 @@ export default function App() {
       </main>
 
       {/* ==========================================
-          MODAL 0: 본인 이름-휴대폰 뒷번호 파티 로그인 모달
+          MODAL 0: 본인 이름-휴대폰 뒷번호 파티 로그인 모달 (참가자 모드일 때만 표시)
       ========================================== */}
-      {!hasJoined && viewMode !== 'screen' && (
+      {!hasJoined && viewMode === 'player' && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-stone-900 border-2 border-amber-500/50 rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl relative">
             <div className="text-center space-y-2">
@@ -4056,6 +4622,23 @@ export default function App() {
               >
                 🎹 파티 입장하기
               </button>
+
+              <div className="pt-2 border-t border-stone-800 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('admin')}
+                  className="flex-1 py-2 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-[11px] font-bold transition"
+                >
+                  🎛️ 사회자 화면 제어 (/admin)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('screen')}
+                  className="flex-1 py-2 px-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-200 text-[11px] font-bold transition"
+                >
+                  🖥️ 행사장 스크린 (/screen)
+                </button>
+              </div>
             </form>
           </div>
         </div>
