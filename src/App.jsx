@@ -2200,6 +2200,7 @@ export default function App() {
   const [showCollisionDebug, setShowCollisionDebug] = useState(false);
   const [showPhase1Modal, setShowPhase1Modal] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+  const [winnerOverlayDismissed, setWinnerOverlayDismissed] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
 
   // 퀴즈 문제 목록 상태 (관리자 추가/수정 가능)
@@ -2246,6 +2247,7 @@ export default function App() {
   const cameraRef = useRef({ x: 0, y: 0, zoom: 1 });
   const animTimeRef = useRef(0);
   const broadcastRef = useRef(null);
+  const manualFallTokensRef = useRef({});
 
   // 현재 선택된 문제 객체
   const currentQuiz = useMemo(
@@ -2370,19 +2372,32 @@ export default function App() {
   }, [user]);
 
   // RTDB 플레이어 실시간 동기화 헬퍼 (90ms 초고속 쓰로틀링 + 좌표 정수화 + lastActive 갱신)
-  const syncPlayerToFirestore = useCallback((playerData, force = false) => {
+  // 주의: 이동/정지/하트비트 동기화 시에는 서버 판정 필드(status, score 등)를 덮어쓰지 않아 탈락/유령 상태가 보존됨
+  const syncPlayerToFirestore = useCallback((playerData, force = false, includeServerFields = false) => {
     if (!db || !user || !playerData) return;
     const now = performance.now();
     if (!force && now - lastPlayerSyncTimeRef.current < 90) {
       return; // 쓰로틀링 (90ms 이내 중복 전송 방지 — RTDB는 횟수 제한 없음)
     }
     lastPlayerSyncTimeRef.current = now;
-    const { netX, netY, ...cleanData } = playerData;
+    const {
+      netX,
+      netY,
+      status,
+      fallProgress,
+      score,
+      correctCount,
+      wins,
+      ...movementData
+    } = playerData;
+    const baseData = includeServerFields
+      ? { ...movementData, status, fallProgress, score, correctCount, wins }
+      : movementData;
     const payload = Object.fromEntries(
       Object.entries({
-        ...cleanData,
-        x: Math.round(cleanData.x ?? 0),
-        y: Math.round(cleanData.y ?? 0),
+        ...baseData,
+        x: Math.round(baseData.x ?? 0),
+        y: Math.round(baseData.y ?? 0),
         lastActive: Date.now()
       }).filter(([, v]) => v !== undefined)
     );
@@ -2564,7 +2579,7 @@ export default function App() {
           y: spawnY,
           dir: 'down'
         };
-        syncPlayerToFirestore(updated, true);
+        syncPlayerToFirestore(updated, true, true);
         return updated;
       })
     );
@@ -2679,7 +2694,7 @@ export default function App() {
       if (broadcastRef.current) {
         broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: myData });
       }
-      syncPlayerToFirestore(myData, true);
+      syncPlayerToFirestore(myData, true, true);
       return [...filtered, myData];
     });
 
@@ -2794,7 +2809,7 @@ export default function App() {
       prev.map((p) => {
         if (p.id === myId) {
           const updated = { ...p, targetX, targetY, selectedChoice: zone };
-          syncPlayerToFirestore(updated, true);
+          syncPlayerToFirestore(updated, true, true);
           return updated;
         }
         return p;
@@ -2823,7 +2838,7 @@ export default function App() {
       prev.map((p) => {
         if (p.id === myId) {
           const updated = { ...p, emote: emoji };
-          syncPlayerToFirestore(updated, true);
+          syncPlayerToFirestore(updated, true, true);
           return updated;
         }
         return p;
@@ -2896,7 +2911,13 @@ export default function App() {
       };
     });
 
+    const fallingIds = new Set(revealedList.filter((p) => p.status === 'falling').map((p) => p.id));
+    const cheeringIds = new Set(revealedList.filter((p) => p.status === 'cheering').map((p) => p.id));
+
     setPlayers(revealedList);
+    if (viewMode === 'admin' && broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: revealedList });
+    }
     revealedList.forEach((p) => {
       if (!p.isBot) {
         syncPlayerFieldsToRtdb(p.id, {
@@ -2913,7 +2934,7 @@ export default function App() {
     setTimeout(() => {
       const latest = playersRef.current;
       let nextPlayers = latest.map((p) => {
-        if (p.status === 'falling') {
+        if (fallingIds.has(p.id)) {
           if (isWarmup) {
             return {
               ...p,
@@ -2939,7 +2960,7 @@ export default function App() {
             emote: null
           };
         }
-        if (p.status === 'cheering') {
+        if (cheeringIds.has(p.id)) {
           return { ...p, status: 'alive', emote: null };
         }
         return p;
@@ -2971,6 +2992,9 @@ export default function App() {
       }
 
       setPlayers(nextPlayers);
+      if (viewMode === 'admin' && broadcastRef.current) {
+        broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: nextPlayers });
+      }
       nextPlayers.forEach((p) => {
         if (!p.isBot) {
           syncPlayerFieldsToRtdb(p.id, {
@@ -2985,7 +3009,7 @@ export default function App() {
         }
       });
     }, 2600);
-  }, [currentQuiz, broadcastState, gameState.scorePerCorrect, gameState.winnerBonus, syncPlayerFieldsToRtdb]);
+  }, [currentQuiz, broadcastState, gameState.scorePerCorrect, gameState.winnerBonus, syncPlayerFieldsToRtdb, viewMode]);
 
   // 1초 타이머 루프 (일시정지 지원)
   useEffect(() => {
@@ -3389,7 +3413,12 @@ export default function App() {
       x: 340 + (i % 6) * 100 + (Math.random() * 20 - 10),
       y: 380 + Math.floor(i / 6) * 95
     }));
+    manualFallTokensRef.current = {};
+    setWinnerOverlayDismissed(false);
     setPlayers(entered);
+    if (viewMode === 'admin' && broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: entered });
+    }
     entered.forEach((p) => {
       if (!p.isBot) {
         syncPlayerFieldsToRtdb(p.id, {
@@ -3413,6 +3442,7 @@ export default function App() {
       soundFX.playSampleMelody(targetQuiz.melodyId);
     }
 
+    setWinnerOverlayDismissed(false);
     broadcastState({
       currentQuizId: targetQuiz.id,
       quizPhase: 'question',
@@ -3467,6 +3497,8 @@ export default function App() {
   // 전원 탈락 시 직전 생존자 부활 (예외 규칙 대응)
   const handleReviveAllInRoom = () => {
     soundFX.playFanfare();
+    manualFallTokensRef.current = {};
+    setWinnerOverlayDismissed(false);
     const revived = playersRef.current.map((p) => ({
       ...p,
       status: 'alive',
@@ -3477,6 +3509,9 @@ export default function App() {
       targetY: null
     }));
     setPlayers(revived);
+    if (viewMode === 'admin' && broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: revived });
+    }
     revived.forEach((p) => {
       if (!p.isBot) {
         syncPlayerFieldsToRtdb(p.id, {
@@ -3501,38 +3536,49 @@ export default function App() {
     if (!target) return;
     if (target.status === 'alive' || target.status === 'cheering') {
       soundFX.playTrapdoorDrop();
-      setPlayers((prev) =>
-        prev.map((p) =>
-          p.id === targetPlayerId
-            ? { ...p, status: 'falling', fallProgress: 0.05, emote: '😱', isMoving: false, targetX: null, targetY: null }
-            : p
-        )
+      const token = Date.now() + Math.random();
+      manualFallTokensRef.current[targetPlayerId] = token;
+
+      const fallingList = playersRef.current.map((p) =>
+        p.id === targetPlayerId
+          ? { ...p, status: 'falling', fallProgress: 0.05, emote: '😱', isMoving: false, targetX: null, targetY: null }
+          : p
       );
+      setPlayers(fallingList);
+      if (viewMode === 'admin' && broadcastRef.current) {
+        broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: fallingList });
+      }
       if (!target.isBot) {
         syncPlayerFieldsToRtdb(targetPlayerId, { status: 'falling', fallProgress: 0.05 });
       }
       // 2.2초 후 귀신(관전자)으로 전환
       setTimeout(() => {
-        setPlayers((curr) =>
-          curr.map((item) =>
-            item.id === targetPlayerId && item.status === 'falling'
-              ? { ...item, status: 'spectator', fallProgress: 1, isMoving: false, emote: null }
-              : item
-          )
+        if (manualFallTokensRef.current[targetPlayerId] !== token) return;
+        const ghostList = playersRef.current.map((item) =>
+          item.id === targetPlayerId
+            ? { ...item, status: 'spectator', fallProgress: 1, isMoving: false, selectedChoice: null, emote: null }
+            : item
         );
+        setPlayers(ghostList);
+        if (viewMode === 'admin' && broadcastRef.current) {
+          broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: ghostList });
+        }
         if (!target.isBot) {
-          syncPlayerFieldsToRtdb(targetPlayerId, { status: 'spectator', fallProgress: 1 });
+          syncPlayerFieldsToRtdb(targetPlayerId, { status: 'spectator', fallProgress: 1, selectedChoice: null });
         }
       }, 2200);
     } else {
       soundFX.playSelect();
-      setPlayers((prev) =>
-        prev.map((p) =>
-          p.id === targetPlayerId
-            ? { ...p, status: 'alive', fallProgress: 0, emote: '✨', x: 600, y: 480 }
-            : p
-        )
+      delete manualFallTokensRef.current[targetPlayerId];
+      const revivedList = playersRef.current.map((p) =>
+        p.id === targetPlayerId
+          ? { ...p, status: 'alive', fallProgress: 0, emote: '✨', x: 600, y: 480 }
+          : p
       );
+      setPlayers(revivedList);
+      if (viewMode === 'admin' && broadcastRef.current) {
+        broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: revivedList });
+      }
       if (!target.isBot) {
         syncPlayerFieldsToRtdb(targetPlayerId, { status: 'alive', fallProgress: 0, x: 600, y: 480 });
       }
@@ -3590,6 +3636,8 @@ export default function App() {
   // 게임 종료 후 음악실 로비로 전원 복귀
   const handleReturnToLobby = () => {
     soundFX.playSelect();
+    manualFallTokensRef.current = {};
+    setWinnerOverlayDismissed(false);
     broadcastState({
       activeRoom: 'lobby',
       quizPhase: 'waiting',
@@ -3611,6 +3659,9 @@ export default function App() {
       y: 440 + Math.floor(idx / 6) * 95
     }));
     setPlayers(lobbyPlayers);
+    if (viewMode === 'admin' && broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: lobbyPlayers });
+    }
     lobbyPlayers.forEach((p) => {
       if (!p.isBot) {
         syncPlayerFieldsToRtdb(p.id, {
@@ -3908,7 +3959,7 @@ export default function App() {
             )}
 
             {/* 최후의 생존자 우승 발표 오버레이 */}
-            {gameState.quizPhase === 'winner' && (
+            {gameState.quizPhase === 'winner' && !winnerOverlayDismissed && (
               <div className="absolute inset-0 bg-stone-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20 animate-fade-in">
                 <div className="w-20 h-20 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center mb-3 animate-bounce">
                   <Crown className="w-11 h-11 text-amber-300" />
@@ -3922,12 +3973,20 @@ export default function App() {
                 <p className="text-stone-300 text-sm sm:text-base mb-6">
                   최후의 생존자 보너스 +50점이 누적되었습니다!
                 </p>
-                <button
-                  onClick={handleReturnToLobby}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-stone-950 font-extrabold text-sm shadow-xl hover:brightness-110 transition"
-                >
-                  🎹 전원 음악실 로비로 복귀하기
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    onClick={handleReturnToLobby}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-stone-950 font-extrabold text-sm shadow-xl hover:brightness-110 transition"
+                  >
+                    🎹 전원 음악실 로비로 복귀하기
+                  </button>
+                  <button
+                    onClick={() => setWinnerOverlayDismissed(true)}
+                    className="px-4 py-3 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-stone-600 text-stone-200 font-bold text-sm transition"
+                  >
+                    👻 맵 계속 보기 (닫기)
+                  </button>
+                </div>
               </div>
             )}
           </div>
