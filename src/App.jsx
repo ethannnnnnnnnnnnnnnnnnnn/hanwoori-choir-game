@@ -570,7 +570,7 @@ function ensureWalkFramesLoaded(spriteKey) {
   WALK_DIRS.forEach((dir) => {
     for (let f = 0; f < WALK_FRAME_COUNT; f++) {
       const fi = new Image();
-      const baseSrc = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261215`;
+      const baseSrc = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261215_2`;
       let retries = 0;
       fi.onerror = () => {
         if (retries < 2) {
