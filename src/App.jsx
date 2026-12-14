@@ -535,9 +535,17 @@ const WALK_FRAME_COUNT = 4;
 
 if (typeof window !== 'undefined') {
   AVATAR_SPRITE_NAMES.forEach((name) => {
-    // Static thumbnail & fallback sprite (only 15 requests on page load)
+    // Static thumbnail & fallback sprite (only 15 requests on page load, with auto-retry)
     const img = new Image();
-    img.src = `${import.meta.env.BASE_URL}avatars/${name}.png?v=20261126_v2`;
+    const baseSrc = `${import.meta.env.BASE_URL}avatars/${name}.png?v=20261215`;
+    let retries = 0;
+    img.onerror = () => {
+      if (retries < 2) {
+        retries += 1;
+        setTimeout(() => { img.src = `${baseSrc}&r=${retries}`; }, 400 * retries);
+      }
+    };
+    img.src = baseSrc;
     AVATAR_SPRITES[name] = img;
   });
 }
@@ -551,7 +559,15 @@ function ensureWalkFramesLoaded(spriteKey) {
   WALK_DIRS.forEach((dir) => {
     for (let f = 0; f < WALK_FRAME_COUNT; f++) {
       const fi = new Image();
-      fi.src = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261215`;
+      const baseSrc = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261215`;
+      let retries = 0;
+      fi.onerror = () => {
+        if (retries < 2) {
+          retries += 1;
+          setTimeout(() => { fi.src = `${baseSrc}&r=${retries}`; }, 350 * retries);
+        }
+      };
+      fi.src = baseSrc;
       AVATAR_WALK_FRAMES[`${spriteKey}_${dir}_${f}`] = fi;
     }
   });
@@ -574,14 +590,22 @@ function getWalkFrame(spriteKey, dir, time, isMoving) {
   return null;
 }
 
-// 3.0.1 대기실 배경 이미지 프리로더 (고화질 크리스마스 배경 일러스트)
+// 3.0.1 대기실 배경 이미지 프리로더 (고화질 크리스마스 배경 일러스트 + 실패 시 자동 재시도)
 let lobbyBgImage = null;
 if (typeof window !== 'undefined') {
   lobbyBgImage = new Image();
-  lobbyBgImage.src = `${import.meta.env.BASE_URL}lobby_bg.jpg?v=20261201_v5`;
+  const lobbySrc = `${import.meta.env.BASE_URL}lobby_bg.jpg?v=20261215`;
+  let lobbyRetries = 0;
+  lobbyBgImage.onerror = () => {
+    if (lobbyRetries < 3) {
+      lobbyRetries += 1;
+      setTimeout(() => { lobbyBgImage.src = `${lobbySrc}&r=${lobbyRetries}`; }, 400 * lobbyRetries);
+    }
+  };
+  lobbyBgImage.src = lobbySrc;
 }
 
-// 3.1 배경 레이어 (선명화 처리된 사진 배경 우선 사용 + 폴백 캔버스)
+// 3.1 배경 레이어 (고화질 음악실 배경 사용 + 로딩 중에는 과거 그림 대신 깔끔한 로딩 화면 표시)
 function drawMusicRoomBackground(ctx, time, gameState) {
   if (lobbyBgImage && lobbyBgImage.complete && lobbyBgImage.naturalWidth > 0) {
     ctx.drawImage(lobbyBgImage, 0, 0, MAP_WIDTH, MAP_HEIGHT);
@@ -604,6 +628,23 @@ function drawMusicRoomBackground(ctx, time, gameState) {
     });
     return;
   }
+
+  // Ctrl+Shift+R 등으로 이미지가 새로 다운로드되는 동안 과거 폴백 그림 대신 깔끔한 로딩 배경 표시
+  ctx.save();
+  const loadGrad = ctx.createLinearGradient(0, 0, 0, MAP_HEIGHT);
+  loadGrad.addColorStop(0, '#1c1917');
+  loadGrad.addColorStop(1, '#0c0a09');
+  ctx.fillStyle = loadGrad;
+  ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 26px "Noto Sans KR", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🎹 한우리 20기 음악실을 불러오는 중...', MAP_WIDTH / 2, MAP_HEIGHT / 2 - 12);
+  ctx.fillStyle = '#a8a29e';
+  ctx.font = '15px "Noto Sans KR", sans-serif';
+  ctx.fillText('잠시만 기다려 주세요 (고화질 배경 로딩 중)', MAP_WIDTH / 2, MAP_HEIGHT / 2 + 22);
+  ctx.restore();
+  return;
 
   // 1) 전체 바닥 (따뜻한 파스텔 원목 마루 - 폴백)
   const floorGrad = ctx.createLinearGradient(0, 220, 0, MAP_HEIGHT);
@@ -1159,11 +1200,9 @@ function drawPortalArch(ctx, { x, y, w, h, title, subtitle, isPink, isOpen, time
   ctx.restore();
 }
 
-// 3.2 Y-Sorting 대상 가구 오브젝트 렌더러 (캐릭터가 가구 뒤로 가면 자연스럽게 가려짐)
+// 3.2 Y-Sorting 대상 가구 오브젝트 렌더러 (고화질 배경 사용 시 구버전 가구 폴백 미사용)
 function getFurnitureDrawables(noticeText) {
-  if (lobbyBgImage && lobbyBgImage.complete && lobbyBgImage.naturalWidth > 0) {
-    return [];
-  }
+  return [];
   return [
     // 1) 중앙 그랜드 피아노 (sortY: 380)
     {
@@ -1885,181 +1924,16 @@ function drawChibiAvatar(ctx, player, isMe, time) {
       ctx.drawImage(spriteImg, -targetW / 2, -targetH + bodyY, targetW, targetH);
       ctx.restore();
     } else {
-    // 2) 뒷머리 (롱헤어/트윈테일 등 - 폴백)
-    ctx.fillStyle = preset.hairColor;
-    if (['wavy_long', 'long_straight', 'half_tie'].includes(preset.hair)) {
-      ctx.beginPath();
-      ctx.ellipse(0, bodyY - 26, 20, 18, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (preset.hair === 'twintail') {
-      ctx.beginPath();
-      ctx.ellipse(-20, bodyY - 28, 8, 15, 0.3, 0, Math.PI * 2);
-      ctx.ellipse(20, bodyY - 28, 8, 15, -0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 3) 귀여운 SD 다리 & 신발 애니메이션
-    const leftFootY = bodyY - 6 + walkCycle * 5;
-    const rightFootY = bodyY - 6 - walkCycle * 5;
-    ctx.fillStyle = '#2b211b';
-    ctx.beginPath();
-    ctx.ellipse(-6, leftFootY, 5.5, 4.5, 0, 0, Math.PI * 2);
-    ctx.ellipse(6, rightFootY, 5.5, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4) SD 몸통 / 의상 (파스텔 코트, 원피스, 정장 등)
-    ctx.fillStyle = preset.outfit;
-    ctx.strokeStyle = '#3b281e';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-11, bodyY - 25);
-    ctx.lineTo(11, bodyY - 25);
-    ctx.quadraticCurveTo(15, bodyY - 9, 13, bodyY - 8);
-    ctx.lineTo(-13, bodyY - 8);
-    ctx.quadraticCurveTo(-15, bodyY - 9, -11, bodyY - 25);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 하의/치마 포인트
-    ctx.fillStyle = preset.bottom;
-    ctx.fillRect(-11, bodyY - 12, 22, 4);
-
-    // 넥타이/리본/지휘봉 액세서리
-    if (preset.acc === 'tie' || preset.acc === 'bowtie') {
-      ctx.fillStyle = '#e63946';
-      ctx.fillRect(-2, bodyY - 23, 4, 8);
-    } else if (preset.acc === 'ribbon' || preset.acc === 'bow') {
-      ctx.fillStyle = '#ff758f';
-      ctx.beginPath();
-      ctx.arc(0, bodyY - 22, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 5) 양팔 흔들기 (환호 시 만세)
-    const armSwing = isMoving ? walkCycle * 6 : 0;
-    ctx.fillStyle = preset.outfit;
-    ctx.strokeStyle = '#3b281e';
-    ctx.lineWidth = 1.8;
-    // 왼팔
-    ctx.beginPath();
-    if (status === 'cheering' || emote === '🙌') {
-      ctx.ellipse(-15, bodyY - 28, 4.5, 8, -0.5, 0, Math.PI * 2);
-    } else {
-      ctx.ellipse(-14, bodyY - 18 + armSwing, 4.5, 7, 0.2, 0, Math.PI * 2);
-    }
-    ctx.fill();
-    ctx.stroke();
-    // 오른팔
-    ctx.beginPath();
-    if (status === 'cheering' || emote === '🙌') {
-      ctx.ellipse(15, bodyY - 28, 4.5, 8, 0.5, 0, Math.PI * 2);
-    } else {
-      ctx.ellipse(14, bodyY - 18 - armSwing, 4.5, 7, -0.2, 0, Math.PI * 2);
-    }
-    ctx.fill();
-    ctx.stroke();
-
-    // 지휘자일 경우 오른손에 지휘봉 표시
-    if (preset.acc === 'baton') {
-      ctx.strokeStyle = '#f8fafc';
+      // 이미지가 아직 다운로드 중일 때 구버전 도형 캐릭터 대신 깔끔한 로딩 실루엣 표시
+      ctx.save();
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.7)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(16, bodyY - 20);
-      ctx.lineTo(26, bodyY - 32 + Math.sin(time * 8) * 4);
-      ctx.stroke();
-    }
-
-    // 6) 동글동글한 SD 얼굴
-    const headY = bodyY - 40;
-    const dirOffsetX = dir === 'left' ? -2.5 : dir === 'right' ? 2.5 : 0;
-
-    ctx.fillStyle = preset.skin;
-    ctx.strokeStyle = '#3b281e';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, headY, 17.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 7) 눈, 볼터치, 표정 (방향이 위쪽 'up'이 아닐 때만 얼굴 이목구비 표시)
-    if (dir !== 'up') {
-      ctx.fillStyle = 'rgba(255, 130, 150, 0.55)';
-      ctx.beginPath();
-      ctx.ellipse(-9 + dirOffsetX, headY + 4, 4, 2.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(9 + dirOffsetX, headY + 4, 4, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      const isBlinking = Math.sin(time * 2.5 + (player.seed || 1)) > 0.96;
-      ctx.fillStyle = '#261811';
-      ctx.strokeStyle = '#261811';
-      ctx.lineWidth = 2;
-
-      if (status === 'falling') {
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('> <', dirOffsetX, headY + 3);
-      } else if (isBlinking || status === 'cheering') {
-        ctx.beginPath();
-        ctx.arc(-6.5 + dirOffsetX, headY + 1, 3.5, Math.PI, 0);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(6.5 + dirOffsetX, headY + 1, 3.5, Math.PI, 0);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.ellipse(-6.5 + dirOffsetX, headY + 1, 3, 4, 0, 0, Math.PI * 2);
-        ctx.ellipse(6.5 + dirOffsetX, headY + 1, 3, 4, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(-7.5 + dirOffsetX, headY - 1, 1.3, 0, Math.PI * 2);
-        ctx.arc(5.5 + dirOffsetX, headY - 1, 1.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (preset.acc === 'glasses') {
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(-11 + dirOffsetX, headY - 3, 8, 6);
-        ctx.strokeRect(3 + dirOffsetX, headY - 3, 8, 6);
-        ctx.beginPath();
-        ctx.moveTo(-3 + dirOffsetX, headY);
-        ctx.lineTo(3 + dirOffsetX, headY);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = '#7c4032';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(dirOffsetX, headY + 5.5, 2.2, 0, Math.PI);
-      ctx.stroke();
-    }
-
-    // 8) 앞머리 & 정수리 헤어스타일
-    ctx.fillStyle = preset.hairColor;
-    ctx.strokeStyle = '#3b281e';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    if (dir === 'up') {
-      ctx.arc(0, headY, 18.2, 0, Math.PI * 2);
-    } else {
-      ctx.arc(0, headY - 4, 18, Math.PI * 0.92, Math.PI * 2.08);
-      ctx.quadraticCurveTo(8, headY - 6, 0, headY - 3);
-      ctx.quadraticCurveTo(-8, headY - 6, -17, headY - 2);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    if (preset.acc === 'beret') {
-      ctx.fillStyle = '#e6ccb2';
-      ctx.strokeStyle = '#5c4028';
-      ctx.beginPath();
-      ctx.ellipse(2, headY - 16, 16, 7, -0.15, 0, Math.PI * 2);
+      ctx.arc(0, bodyY - 36, 20, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    }
+      ctx.restore();
     }
   }
 
@@ -2119,7 +1993,7 @@ function AvatarThumbnail({ avatarId, size = 64 }) {
 }
 
 // 관리자 시뮬레이션용 AI 단원 봇 생성 헬퍼 (기본 꺼짐)
-function createInitialBots() {
+function createInitialBots(spawnRoom = 'lobby') {
   const initialSpots = [
     { presetIdx: 15, x: 545, y: 315 },
     { presetIdx: 0, x: 310, y: 505 },
@@ -2146,7 +2020,7 @@ function createInitialBots() {
       nickname: `AI단원 ${idx + 1}`,
       avatarId: p.id,
       isBot: true,
-      room: 'lobby',
+      room: spawnRoom,
       x: spot.x,
       y: spot.y,
       targetX: null,
@@ -2651,7 +2525,7 @@ export default function App() {
             nickname: finalNick,
             avatarId: assignedAvatarId,
             isBot: false,
-            room: 'lobby',
+            room: spawnRoom,
             x: 580 + (Math.random() * 60 - 30),
             y: 650 + (Math.random() * 40 - 20),
             targetX: null,
@@ -2946,6 +2820,7 @@ export default function App() {
         return p;
       });
 
+      let winnerId = null;
       if (isWarmup) {
         broadcastState((st) => ({
           ...st,
@@ -2959,6 +2834,7 @@ export default function App() {
         );
         if (remainingAlive.length === 1) {
           const winner = remainingAlive[0];
+          winnerId = winner.id;
           soundFX.playFanfare();
           broadcastState((st) => ({
             ...st,
@@ -2973,7 +2849,49 @@ export default function App() {
         }
       }
 
-      setPlayers(nextPlayers);
+      setPlayers((prev) =>
+        prev.map((p) => {
+          if (fallingIds.has(p.id)) {
+            if (isWarmup) {
+              return {
+                ...p,
+                status: 'alive',
+                fallProgress: 0,
+                isMoving: false,
+                selectedChoice: null,
+                targetX: null,
+                targetY: null,
+                x: 420 + Math.random() * 360,
+                y: 420 + Math.random() * 180,
+                emote: '✨'
+              };
+            }
+            return {
+              ...p,
+              status: 'spectator',
+              fallProgress: 1,
+              isMoving: false,
+              selectedChoice: null,
+              targetX: null,
+              targetY: null,
+              emote: null
+            };
+          }
+          if (winnerId && p.id === winnerId) {
+            return {
+              ...p,
+              status: 'alive',
+              score: (p.score || 0) + (gameState.winnerBonus || 50),
+              wins: (p.wins || 0) + 1,
+              emote: '👑'
+            };
+          }
+          if (cheeringIds.has(p.id)) {
+            return { ...p, status: 'alive', emote: null };
+          }
+          return p;
+        })
+      );
       if (viewMode === 'admin' && broadcastRef.current) {
         broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: nextPlayers });
       }
@@ -3052,7 +2970,7 @@ export default function App() {
     if (!updatedMe) return;
     const nextMe = {
       ...updatedMe,
-      room: 'lobby',
+      room: spawnRoom,
       status: 'alive',
       fallProgress: 0,
       selectedChoice: null,
@@ -3451,18 +3369,23 @@ export default function App() {
   const handleAdminSwitchScreen = (roomKey) => {
     soundFX.playSelect();
     setAdminViewRoom(roomKey);
+    const nextPatch = {};
     if (syncScreenWithAdmin) {
-      const nextPatch = { activeRoom: roomKey };
-      if (roomKey !== 'lobby' && gameState.quizPhase === 'waiting') {
-        const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
-        const nextDur = firstRoomQuiz.duration || 15;
-        setQuestionDuration(nextDur);
-        nextPatch.currentQuizId = firstRoomQuiz.id;
-        nextPatch.timer = nextDur;
-        nextPatch.maxTimer = nextDur;
-        nextPatch.trapdoorOpen = false;
-        nextPatch.trapdoorProgress = 0;
-      }
+      nextPatch.activeRoom = roomKey;
+    }
+    if (roomKey !== 'lobby' && currentQuiz?.room !== roomKey) {
+      const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
+      const nextDur = firstRoomQuiz.duration || 15;
+      setQuestionDuration(nextDur);
+      nextPatch.currentQuizId = firstRoomQuiz.id;
+      nextPatch.quizPhase = 'waiting';
+      nextPatch.timer = nextDur;
+      nextPatch.maxTimer = nextDur;
+      nextPatch.timerPaused = false;
+      nextPatch.trapdoorOpen = false;
+      nextPatch.trapdoorProgress = 0;
+    }
+    if (Object.keys(nextPatch).length > 0) {
       broadcastState(nextPatch);
     }
   };
@@ -3538,10 +3461,10 @@ export default function App() {
       trapdoorProgress: 0
     });
 
-    // AI 봇들이 문제 시작과 함께 A 또는 B 구역으로 이동하도록 타겟 부여
+    // AI 봇들이 문제 시작과 함께 해당 방의 A 또는 B 구역으로 이동하도록 타겟 부여
     setPlayers((prev) =>
       prev.map((p) => {
-        if (p.status !== 'alive') return p;
+        if ((p.room || 'lobby') !== targetQuiz.room || p.status !== 'alive') return p;
         if (!p.isBot) return { ...p, targetX: null, targetY: null };
         const pickA = Math.random() < 0.55;
         return {
@@ -3734,7 +3657,7 @@ export default function App() {
 
     const lobbyPlayers = playersRef.current.map((p, idx) => ({
       ...p,
-      room: 'lobby',
+      room: spawnRoom,
       status: 'alive',
       fallProgress: 0,
       selectedChoice: null,
@@ -3751,7 +3674,7 @@ export default function App() {
     lobbyPlayers.forEach((p) => {
       if (!p.isBot) {
         syncPlayerFieldsToRtdb(p.id, {
-          room: 'lobby',
+          room: spawnRoom,
           status: 'alive',
           fallProgress: 0,
           selectedChoice: null,
@@ -4416,7 +4339,7 @@ export default function App() {
 
               {currentQuiz?.isWarmup && (
                 <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[11px] font-semibold">
-                  ※ 사전문제: 점수가 추가되지 않으며, 추락한 단원도 2.6초 후 자동 부활합니다.
+                  ⚠️ 사전연습 문제(M0): 점수가 오르지 않으며, 탈락해도 유령이 되지 않고 2.6초 후 자동 부활합니다. (유령 탈락은 Q1~ 본 문제에서 적용!)
                 </div>
               )}
 
@@ -4646,7 +4569,7 @@ export default function App() {
                       const next = !prevEnabled;
                       if (next) {
                         setPlayers((curr) => {
-                          const bots = createInitialBots();
+                          const bots = createInitialBots(adminViewRoom);
                           const map = new Map(curr.map((p) => [p.id, p]));
                           bots.forEach((b) => map.set(b.id, b));
                           return Array.from(map.values());
