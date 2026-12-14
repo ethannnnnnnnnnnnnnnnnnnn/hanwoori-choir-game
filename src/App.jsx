@@ -2105,7 +2105,7 @@ export default function App() {
     trapdoorProgress: 0,
     noticeText: '오늘의 안건\n"배신자 이민우\n20기 재가입 투표"',
     scorePerCorrect: 10,
-    winnerBonus: 50,
+    winnerBonus: 0,
     lastWinnerName: '',
   });
   const [questionDuration, setQuestionDuration] = useState(5);
@@ -2949,7 +2949,7 @@ export default function App() {
           }));
           nextPlayers = nextPlayers.map((p) =>
             p.id === winner.id
-              ? { ...p, score: (p.score || 0) + (gameState.winnerBonus || 50), wins: (p.wins || 0) + 1, emote: '👑' }
+              ? { ...p, wins: (p.wins || 0) + 1, emote: '👑' }
               : p
           );
         } else {
@@ -2995,7 +2995,6 @@ export default function App() {
             return {
               ...p,
               status: 'alive',
-              score: (p.score || 0) + (gameState.winnerBonus || 50),
               wins: (p.wins || 0) + 1,
               emote: '👑'
             };
@@ -4254,15 +4253,25 @@ export default function App() {
                   🎉 {gameState.lastWinnerName || '우승자'} 단원 최종 우승! 🎉
                 </h2>
                 <p className="text-stone-300 text-sm sm:text-base mb-6">
-                  최후의 생존자 보너스 +50점이 누적되었습니다!
+                  최후의 1인 생존 달성! (추가 보너스 점수 없이 남은 문제를 이어서 풀 수 있습니다)
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    onClick={handleReturnToLobby}
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-stone-950 font-extrabold text-sm shadow-xl hover:brightness-110 transition"
-                  >
-                    🎹 전원 음악실 로비로 복귀하기
-                  </button>
+                  {viewMode === 'admin' && (
+                    <>
+                      <button
+                        onClick={handleReviveAllInRoom}
+                        className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-amber-400 text-stone-950 font-extrabold text-sm shadow-xl hover:brightness-110 transition"
+                      >
+                        🔄 전원 부활하고 문제 이어 풀기
+                      </button>
+                      <button
+                        onClick={handleReturnToLobby}
+                        className="px-5 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-rose-500 text-stone-950 font-extrabold text-sm shadow-xl hover:brightness-110 transition"
+                      >
+                        🎹 전원 음악실 로비로 복귀하기
+                      </button>
+                    </>
+                  )}
                   <button
                     onClick={() => setWinnerOverlayDismissed(true)}
                     className="px-4 py-3 rounded-xl bg-stone-800/90 hover:bg-stone-700 border border-stone-600 text-stone-200 font-bold text-sm transition"
