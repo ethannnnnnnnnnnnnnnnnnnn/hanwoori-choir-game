@@ -321,7 +321,18 @@ const INITIAL_QUIZZES = [
   {
     id: 'p5',
     room: 'person',
-    title: '합창단 Q5. "최예진"은 고수(향신료)를 좋아한다.',
+    title: '합창단 Q5. 삼성 한우리합창단에서 가장 잘생긴 사람은? (점수 2배)',
+    desc: '⚡ 점수 2배 찬스! 정답을 맞히면 2배 점수(+20점)! 정답 구역으로 이동하세요!',
+    optionA: '김석준',
+    optionB: '이민우',
+    answer: 'A',
+    scoreMultiplier: 2,
+    duration: 5
+  },
+  {
+    id: 'p6',
+    room: 'person',
+    title: '합창단 Q6. "최예진"은 고수(향신료)를 좋아한다.',
     desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
@@ -329,9 +340,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p6',
+    id: 'p7',
     room: 'person',
-    title: '합창단 Q6. 지금 들려주는 음의 계이름은 무엇일까요??',
+    title: '합창단 Q7. 지금 들려주는 음의 계이름은 무엇일까요??',
     desc: '절대음감 & 상대음감 총동원! 들리는 음을 잘 듣고 A 또는 B 구역으로 이동하세요!',
     optionA: '파(Fa)',
     optionB: '시(Si)',
@@ -339,9 +350,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p7',
+    id: 'p8',
     room: 'person',
-    title: '합창단 Q7. "이현주"의 발 사이즈는 235mm이다.',
+    title: '합창단 Q8. "이현주"의 발 사이즈는 235mm이다.',
     desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
@@ -349,9 +360,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p8',
+    id: 'p9',
     room: 'person',
-    title: "합창단 Q8. '애국가'의 작곡가로 알려진 인물은 누구일까요?",
+    title: "합창단 Q9. '애국가'의 작곡가로 알려진 인물은 누구일까요?",
     desc: '음악 상식 퀴즈! 정답이라고 생각하는 인물의 구역으로 이동하세요!',
     optionA: '안익태',
     optionB: '홍난파',
@@ -359,20 +370,10 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p9',
-    room: 'person',
-    title: '합창단 Q9. 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
-    desc: 'OX 퀴즈! 직접 해봐도 좋아요! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
-    optionA: 'O',
-    optionB: 'X',
-    answer: 'A',
-    duration: 5
-  },
-  {
     id: 'p10',
     room: 'person',
-    title: '합창단 Q10. "고태율"의 몸무게는 세 자리이다.',
-    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
+    title: '합창단 Q10. 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
+    desc: 'OX 퀴즈! 직접 해봐도 좋아요! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
     answer: 'A',
@@ -381,7 +382,17 @@ const INITIAL_QUIZZES = [
   {
     id: 'p11',
     room: 'person',
-    title: "합창단 Q11. 낙타의 등에 볼록하게 솟아 있는 '혹' 속에는 사막을 견디기 위한 물이 가득 차 있다.",
+    title: '합창단 Q11. "고태율"의 몸무게는 세 자리이다.',
+    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'A',
+    duration: 5
+  },
+  {
+    id: 'p12',
+    room: 'person',
+    title: "합창단 Q12. 낙타의 등에 볼록하게 솟아 있는 '혹' 속에는 사막을 견디기 위한 물이 가득 차 있다.",
     desc: 'OX 퀴즈! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
@@ -2105,6 +2116,16 @@ export default function App() {
   const [adminViewRoom, setAdminViewRoom] = useState('lobby'); // 어드민 전용 화면 보기 ('lobby' | 'music' | 'person')
   const [syncScreenWithAdmin, setSyncScreenWithAdmin] = useState(true);
   const [adminUnlocked, setAdminUnlocked] = useState(true);
+  const [isAdminSession, setIsAdminSession] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = params.get('mode');
+      const hash = window.location.hash.replace('#', '');
+      const path = window.location.pathname;
+      return modeParam === 'admin' || hash === 'admin' || path.endsWith('/admin');
+    }
+    return false;
+  });
   const [adminPinInput, setAdminPinInput] = useState('');
   const [newQuizForm, setNewQuizForm] = useState({
     room: 'music',
@@ -2126,6 +2147,7 @@ export default function App() {
   const manualFallTokensRef = useRef({});
   const revealTokenRef = useRef(0);
   const revealTimeoutRef = useRef(null);
+  const enteringPortalRef = useRef(false);
   const lastLocalRoomChangeRef = useRef({ prevId: null, newId: null, until: 0 });
 
   // 현재 선택된 문제 객체
@@ -2466,6 +2488,7 @@ export default function App() {
         const { name, phone, avatarId, isAdmin } = JSON.parse(saved);
         if (isAdmin) {
           setAdminUnlocked(true);
+          setIsAdminSession(true);
           setViewMode((prev) => (prev === 'player' ? 'admin' : prev));
           return;
         }
@@ -2520,6 +2543,7 @@ export default function App() {
     if (member.isAdmin) {
       const adminPlayerId = `u_${cleanPhone || member.phone}_${member.name}`;
       setAdminUnlocked(true);
+      setIsAdminSession(true);
       setHasJoined(false);
       setViewMode('admin');
       setPlayers((prev) => prev.filter((p) => p.id !== adminPlayerId && p.nickname !== member.name));
@@ -2542,11 +2566,13 @@ export default function App() {
     const finalPhone = cleanPhone || member.phone || '0000';
     const playerId = `u_${finalPhone}_${member.name}`;
 
+    setIsAdminSession(false);
     setMyId(playerId);
     setMyNickname(finalNick);
     setMyPhoneLast4(finalPhone);
     setMyAvatarId(assignedAvatarId);
     setHasJoined(true);
+    setViewMode('player');
     soundFX.playFanfare();
 
     try {
@@ -2647,6 +2673,7 @@ export default function App() {
         localStorage.removeItem('hanwoori_user_profile');
       } catch (e) {}
       setHasJoined(false);
+      setIsAdminSession(false);
       setMyNickname('');
       setMyPhoneLast4('');
       setUserNameInput('');
@@ -2807,6 +2834,7 @@ export default function App() {
     }));
 
     const targetRoom = currentQuiz?.room || 'music';
+    const pointsPerCorrect = (gameState.scorePerCorrect || 10) * (currentQuiz?.scoreMultiplier || 1);
     const snapshotPlayers = playersRef.current;
     const revealedList = snapshotPlayers.map((p) => {
       if ((p.status !== 'alive' && p.status !== 'cheering') || (p.room || 'lobby') !== targetRoom) return p;
@@ -2818,7 +2846,7 @@ export default function App() {
           ...p,
           status: 'cheering',
           selectedChoice: finalZone,
-          score: isWarmup ? (p.score || 0) : (p.score || 0) + (gameState.scorePerCorrect || 10),
+          score: isWarmup ? (p.score || 0) : (p.score || 0) + pointsPerCorrect,
           correctCount: isWarmup ? (p.correctCount || 0) : (p.correctCount || 0) + 1,
           emote: '🎉'
         };
@@ -3942,86 +3970,98 @@ export default function App() {
               <h1 className="font-bold text-sm sm:text-base text-amber-100 tracking-tight">
                 삼성 한우리 합창단 20기 송년회 🎄
               </h1>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
-                실시간 {players.length}명 접속중
-              </span>
-              {user ? (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-medium hidden sm:inline">
-                  🔥 Firebase 연결됨
-                </span>
-              ) : (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-stone-400 border border-stone-700 font-medium hidden sm:inline">
-                  📡 로컬 모드
-                </span>
+              {(isAdminSession || viewMode === 'admin') && (
+                <>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
+                    실시간 {players.length}명 접속중
+                  </span>
+                  {user ? (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-medium hidden sm:inline">
+                      🔥 Firebase 연결됨
+                    </span>
+                  ) : (
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-800 text-stone-400 border border-stone-700 font-medium hidden sm:inline">
+                      📡 로컬 모드
+                    </span>
+                  )}
+                </>
               )}
             </div>
-            <p className="text-[11px] text-stone-400 hidden sm:block">
-              원본 음악실 완벽 재현 · 독립 SD 아바타 · 실시간 A/B 서바이벌 퀴즈
-            </p>
+            {(isAdminSession || viewMode === 'admin') && (
+              <p className="text-[11px] text-stone-400 hidden sm:block">
+                원본 음악실 완벽 재현 · 독립 SD 아바타 · 실시간 A/B 서바이벌 퀴즈
+              </p>
+            )}
           </div>
         </div>
 
-        {/* 3대 핵심 뷰 전환 탭 (/ , /admin , /screen) */}
-        <div className="flex items-center gap-1 bg-stone-950/90 p-1 rounded-xl border border-stone-800 max-w-full overflow-x-auto">
-          <button
-            onClick={() => setViewMode('player')}
-            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
-              viewMode === 'player'
-                ? 'bg-amber-500 text-stone-950 shadow'
-                : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Smartphone className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">참가자</span>
-            <span className="hidden sm:inline">참가자 화면 (/)</span>
-          </button>
-          <button
-            onClick={() => setViewMode('admin')}
-            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
-              viewMode === 'admin'
-                ? 'bg-rose-500 text-white shadow'
-                : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">사회자</span>
-            <span className="hidden sm:inline">사회자 (/admin)</span>
-          </button>
-          <button
-            onClick={() => setViewMode('screen')}
-            className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
-              viewMode === 'screen'
-                ? 'bg-sky-500 text-stone-950 shadow'
-                : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Monitor className="w-3.5 h-3.5 shrink-0" />
-            <span className="sm:hidden">스크린</span>
-            <span className="hidden sm:inline">행사장 스크린 (/screen)</span>
-          </button>
-        </div>
+        {/* 3대 핵심 뷰 전환 탭 — 관리자(김석준) 세션에서만 표시 */}
+        {(isAdminSession || viewMode === 'admin') && (
+          <div className="flex items-center gap-1 bg-stone-950/90 p-1 rounded-xl border border-stone-800 max-w-full overflow-x-auto">
+            <button
+              onClick={() => setViewMode('player')}
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
+                viewMode === 'player'
+                  ? 'bg-amber-500 text-stone-950 shadow'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">참가자</span>
+              <span className="hidden sm:inline">참가자 화면 (/)</span>
+            </button>
+            <button
+              onClick={() => setViewMode('admin')}
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
+                viewMode === 'admin'
+                  ? 'bg-rose-500 text-white shadow'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Settings className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">사회자</span>
+              <span className="hidden sm:inline">사회자 (/admin)</span>
+            </button>
+            <button
+              onClick={() => setViewMode('screen')}
+              className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap ${
+                viewMode === 'screen'
+                  ? 'bg-sky-500 text-stone-950 shadow'
+                  : 'text-stone-400 hover:text-stone-200'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">스크린</span>
+              <span className="hidden sm:inline">행사장 스크린 (/screen)</span>
+            </button>
+          </div>
+        )}
 
-        {/* 우측 유틸리티 버튼 (Phase 1 검증, 충돌 박스, 순위표, 음소거) */}
+        {/* 우측 유틸리티 버튼 (일반 단원은 순위표 + 음소거만 표시, 관리자는 검증/충돌 포함) */}
         <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setShowPhase1Modal(true)}
-            className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Phase 1~5 검증</span>
-          </button>
-          <button
-            onClick={() => setShowCollisionDebug((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1 transition ${
-              showCollisionDebug
-                ? 'bg-rose-500/25 border-rose-400 text-rose-200'
-                : 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
-            }`}
-            title="가구 충돌 영역 및 Y-Sorting 깊이 기준선 보기"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">충돌/레이어</span>
-          </button>
+          {(isAdminSession || viewMode === 'admin') && (
+            <>
+              <button
+                onClick={() => setShowPhase1Modal(true)}
+                className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Phase 1~5 검증</span>
+              </button>
+              <button
+                onClick={() => setShowCollisionDebug((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1 transition ${
+                  showCollisionDebug
+                    ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                    : 'bg-stone-800 border-stone-700 text-stone-300 hover:bg-stone-700'
+                }`}
+                title="가구 충돌 영역 및 Y-Sorting 깊이 기준선 보기"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">충돌/레이어</span>
+              </button>
+            </>
+          )}
           <button
             onClick={() => setShowLeaderboardModal(true)}
             className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-300 text-xs font-semibold flex items-center gap-1"
@@ -5043,23 +5083,6 @@ export default function App() {
               >
                 🎹 파티 입장하기
               </button>
-
-              <div className="pt-2 border-t border-stone-800 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('admin')}
-                  className="flex-1 py-2 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-[11px] font-bold transition"
-                >
-                  🎛️ 사회자 화면 제어 (/admin)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('screen')}
-                  className="flex-1 py-2 px-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-200 text-[11px] font-bold transition"
-                >
-                  🖥️ 행사장 스크린 (/screen)
-                </button>
-              </div>
             </form>
           </div>
         </div>
