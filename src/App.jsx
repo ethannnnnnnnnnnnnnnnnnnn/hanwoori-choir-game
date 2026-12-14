@@ -551,7 +551,7 @@ function ensureWalkFramesLoaded(spriteKey) {
   WALK_DIRS.forEach((dir) => {
     for (let f = 0; f < WALK_FRAME_COUNT; f++) {
       const fi = new Image();
-      fi.src = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261214`;
+      fi.src = `${import.meta.env.BASE_URL}avatars/${spriteKey}_${dir}_${f}.png?v=20261215`;
       AVATAR_WALK_FRAMES[`${spriteKey}_${dir}_${f}`] = fi;
     }
   });
@@ -1540,8 +1540,8 @@ function drawChristmasSnow(ctx, time) {
 }
 
 // 3.3 퀴즈방 (음악 퀴즈방 / 인물 퀴즈방) 전용 배경 및 함정 바닥(Trapdoor) 렌더러
-function drawQuizRoomBackground(ctx, time, gameState, currentQuiz) {
-  const isMusic = gameState.activeRoom === 'music';
+function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
+  const isMusic = viewRoom === 'music';
   // 배경 벽면
   const bgGrad = ctx.createLinearGradient(0, 0, 0, MAP_HEIGHT);
   bgGrad.addColorStop(0, isMusic ? '#3b1d2e' : '#1b2d48');
@@ -2228,6 +2228,8 @@ export default function App() {
   // 참가자 전체 목록 (기본은 빈 배열 - 실제 로그인한 단원들만 실시간으로 등장하여 활동합니다)
   const [players, setPlayers] = useState([]);
   const [botsEnabled, setBotsEnabled] = useState(false);
+  const [adminViewRoom, setAdminViewRoom] = useState('lobby'); // 어드민 전용 화면 보기 ('lobby' | 'music' | 'person')
+  const [syncScreenWithAdmin, setSyncScreenWithAdmin] = useState(true);
   const [adminUnlocked, setAdminUnlocked] = useState(true);
   const [adminPinInput, setAdminPinInput] = useState('');
   const [newQuizForm, setNewQuizForm] = useState({
@@ -2248,6 +2250,7 @@ export default function App() {
   const animTimeRef = useRef(0);
   const broadcastRef = useRef(null);
   const manualFallTokensRef = useRef({});
+  const enteringPortalRef = useRef(false);
 
   // 현재 선택된 문제 객체
   const currentQuiz = useMemo(
@@ -2260,6 +2263,13 @@ export default function App() {
     () => players.find((p) => p.id === myId) || null,
     [players, myId]
   );
+
+  // 현재 화면에 보여줄 방 (참가자는 본인 방, 어드민은 어드민 화면 선택 방, 스크린은 송출 방)
+  const currentViewRoom = useMemo(() => {
+    if (viewMode === 'player') return myPlayer?.room || 'lobby';
+    if (viewMode === 'admin') return adminViewRoom;
+    return gameState.activeRoom || 'lobby';
+  }, [viewMode, myPlayer?.room, adminViewRoom, gameState.activeRoom]);
 
   // 최신 players 참조 (하트비트 타이머가 리셋되지 않도록)
   const playersRef = useRef(players);
@@ -2554,37 +2564,6 @@ export default function App() {
     }
   }, []);
 
-  // 방 이동(activeRoom 변경) 시 원격 참가자 기기도 상태 초기화 및 위치 동기화
-  const prevActiveRoomRef = useRef(gameState.activeRoom);
-  useEffect(() => {
-    if (prevActiveRoomRef.current === gameState.activeRoom) return;
-    prevActiveRoomRef.current = gameState.activeRoom;
-    if (!hasJoined || viewMode !== 'player' || !myId) return;
-
-    const nextRoom = gameState.activeRoom;
-    setPlayers((prev) =>
-      prev.map((p) => {
-        if (p.id !== myId) return p;
-        const spawnX = nextRoom === 'lobby' ? 580 + (Math.random() * 80 - 40) : 520 + (Math.random() * 160 - 80);
-        const spawnY = nextRoom === 'lobby' ? 630 + (Math.random() * 40 - 20) : 440 + (Math.random() * 100 - 50);
-        const updated = {
-          ...p,
-          room: nextRoom,
-          status: 'alive',
-          fallProgress: 0,
-          selectedChoice: null,
-          targetX: null,
-          targetY: null,
-          x: spawnX,
-          y: spawnY,
-          dir: 'down'
-        };
-        syncPlayerToFirestore(updated, true, true);
-        return updated;
-      })
-    );
-  }, [gameState.activeRoom, hasJoined, viewMode, myId, syncPlayerToFirestore]);
-
   // 로그인 화면에서 [이름 - 휴대폰 뒷번호] 입력 후 단원 명단 검증 및 입장
   const handleLoginSubmit = (e) => {
     if (e) e.preventDefault();
@@ -2672,7 +2651,7 @@ export default function App() {
             nickname: finalNick,
             avatarId: assignedAvatarId,
             isBot: false,
-            room: gameState.activeRoom,
+            room: 'lobby',
             x: 580 + (Math.random() * 60 - 30),
             y: 650 + (Math.random() * 40 - 20),
             targetX: null,
@@ -2773,7 +2752,7 @@ export default function App() {
     if (!myPlayer || (myPlayer.status !== 'alive' && myPlayer.status !== 'spectator')) return;
     if (
       myPlayer.status === 'alive' &&
-      gameState.activeRoom !== 'lobby' &&
+      currentViewRoom !== 'lobby' &&
       (gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed')
     ) {
       return;
@@ -2886,9 +2865,10 @@ export default function App() {
       trapdoorProgress: 1
     }));
 
+    const targetRoom = currentQuiz?.room || 'music';
     const snapshotPlayers = playersRef.current;
     const revealedList = snapshotPlayers.map((p) => {
-      if (p.status !== 'alive') return p;
+      if (p.status !== 'alive' || (p.room || 'lobby') !== targetRoom) return p;
       const finalZone = p.x < 580 ? 'A' : p.x > 620 ? 'B' : 'NONE';
       const isCorrect = finalZone === ans;
 
@@ -2974,7 +2954,9 @@ export default function App() {
           trapdoorProgress: 0
         }));
       } else {
-        const remainingAlive = nextPlayers.filter((p) => p.status === 'alive');
+        const remainingAlive = nextPlayers.filter(
+          (p) => (p.room || 'lobby') === targetRoom && p.status === 'alive'
+        );
         if (remainingAlive.length === 1) {
           const winner = remainingAlive[0];
           soundFX.playFanfare();
@@ -3035,14 +3017,97 @@ export default function App() {
     return () => clearInterval(interval);
   }, [gameState.quizPhase, gameState.timerPaused, executeRevealAndEliminate]);
 
+  // 참가자 본인만 선택한 퀴즈방으로 이동 (다른 사람 강제 이동 없음!)
+  const handlePlayerEnterRoom = useCallback((roomKey) => {
+    if (!myId) return;
+    soundFX.playSelect();
+    setWinnerOverlayDismissed(false);
+    const updatedMe = playersRef.current.find((p) => p.id === myId);
+    if (!updatedMe) return;
+    const nextMe = {
+      ...updatedMe,
+      room: roomKey,
+      status: 'alive',
+      fallProgress: 0,
+      selectedChoice: null,
+      targetX: null,
+      targetY: null,
+      x: 500 + (Math.random() * 200 - 100),
+      y: 440 + (Math.random() * 120 - 60),
+      dir: 'down'
+    };
+    setPlayers((prev) => prev.map((p) => (p.id === myId ? nextMe : p)));
+    if (broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: nextMe });
+    }
+    syncPlayerToFirestore(nextMe, true, true);
+  }, [myId, syncPlayerToFirestore]);
+
+  // 참가자 본인만 음악실 로비로 복귀 (다른 사람 강제 이동 없음!)
+  const handlePlayerReturnToLobby = useCallback(() => {
+    if (!myId) return;
+    soundFX.playSelect();
+    setWinnerOverlayDismissed(false);
+    const updatedMe = playersRef.current.find((p) => p.id === myId);
+    if (!updatedMe) return;
+    const nextMe = {
+      ...updatedMe,
+      room: 'lobby',
+      status: 'alive',
+      fallProgress: 0,
+      selectedChoice: null,
+      targetX: null,
+      targetY: null,
+      x: 560 + (Math.random() * 120 - 60),
+      y: 620 + (Math.random() * 60 - 30),
+      dir: 'down'
+    };
+    setPlayers((prev) => prev.map((p) => (p.id === myId ? nextMe : p)));
+    if (broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: nextMe });
+    }
+    syncPlayerToFirestore(nextMe, true, true);
+  }, [myId, syncPlayerToFirestore]);
+
   // ==========================================
-  // 8. 60FPS GAME ANIMATION & BOT AI LOOP
+  // 8. 60FPS GAME ANIMATION & BOT AI LOOP (단일 안정 루프 - 프레임 재시작 없음)
   // ==========================================
+  const loopStateRef = useRef({});
+  loopStateRef.current = {
+    activePlayers,
+    gameState,
+    currentQuiz,
+    currentViewRoom,
+    viewMode,
+    hasJoined,
+    myId,
+    botsEnabled,
+    showCollisionDebug,
+    isPositionBlocked,
+    syncPlayerToFirestore,
+    handlePlayerEnterRoom
+  };
+
   useEffect(() => {
     let animationFrameId;
     let lastTimestamp = performance.now();
 
     const updateAndRender = (now) => {
+      const {
+        activePlayers: lActivePlayers,
+        gameState: lGameState,
+        currentQuiz: lCurrentQuiz,
+        currentViewRoom: lViewRoom,
+        viewMode: lViewMode,
+        hasJoined: lHasJoined,
+        myId: lMyId,
+        botsEnabled: lBotsEnabled,
+        showCollisionDebug: lShowDebug,
+        isPositionBlocked: lIsBlocked,
+        syncPlayerToFirestore: lSyncPlayer,
+        handlePlayerEnterRoom: lEnterRoom
+      } = loopStateRef.current;
+
       const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
       lastTimestamp = now;
       animTimeRef.current += dt;
@@ -3063,14 +3128,16 @@ export default function App() {
       }
 
       const hasManualInput = Math.abs(manualDx) > 0.05 || Math.abs(manualDy) > 0.05;
-      const isMovementLocked =
-        gameState.activeRoom !== 'lobby' &&
-        (gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed');
 
       // 플레이어 및 AI 합창단원 위치 업데이트
       setPlayers((prevPlayers) => {
         let stateChanged = false;
         const nextPlayers = prevPlayers.map((p) => {
+          const pRoom = p.room || 'lobby';
+          const isPlayerLocked =
+            pRoom !== 'lobby' &&
+            (lGameState.quizPhase === 'locked' || lGameState.quizPhase === 'revealed');
+
           // 추락 애니메이션 진행
           if (p.status === 'falling') {
             stateChanged = true;
@@ -3078,7 +3145,7 @@ export default function App() {
           }
 
           // 선택 잠금 시간에는 생존자만 이동 제한 (귀신 관전자는 자유롭게 이동 가능!)
-          if (isMovementLocked && p.status !== 'spectator') {
+          if (isPlayerLocked && p.status !== 'spectator') {
             if (p.isMoving) {
               stateChanged = true;
               return { ...p, isMoving: false };
@@ -3092,12 +3159,11 @@ export default function App() {
           let nextTargetY = p.targetY;
 
           // 1) 내 캐릭터 조작 처리
-          if (p.id === myId) {
-            if (!hasJoined || viewMode !== 'player') {
+          if (p.id === lMyId) {
+            if (!lHasJoined || lViewMode !== 'player') {
               return p; // 로그인 전이나 관리자/스크린 모드에서는 맵에서 내 캐릭터 이동 안 함
             }
             if (hasManualInput) {
-              // 수동 조작 시 자동 이동(targetX/Y) 즉시 취소
               nextTargetX = null;
               nextTargetY = null;
               const len = Math.hypot(manualDx, manualDy) || 1;
@@ -3115,7 +3181,7 @@ export default function App() {
             }
           }
           // 2) AI 합창단원 봇 자율 행동
-          else if (p.isBot && botsEnabled) {
+          else if (p.isBot && lBotsEnabled) {
             if (nextTargetX !== null && nextTargetY !== null) {
               const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
               if (dist < 10) {
@@ -3126,23 +3192,21 @@ export default function App() {
                 vy = ((nextTargetY - p.y) / dist) * 145;
               }
             } else if (Math.random() < 0.015) {
-              if (gameState.activeRoom === 'lobby') {
-                // 로비 산책
+              if (pRoom === 'lobby') {
                 const rx = 180 + Math.random() * 840;
                 const ry = 360 + Math.random() * 380;
-                if (!isPositionBlocked(rx, ry, 'lobby')) {
+                if (!lIsBlocked(rx, ry, 'lobby')) {
                   nextTargetX = rx;
                   nextTargetY = ry;
                 }
-              } else if (gameState.quizPhase === 'question') {
-                // 퀴즈 문제 출제 중이면 A 또는 B 구역으로 이동
+              } else if (lGameState.quizPhase === 'question') {
                 const pickA = Math.random() < 0.55;
                 nextTargetX = pickA ? 140 + Math.random() * 360 : 680 + Math.random() * 360;
                 nextTargetY = 300 + Math.random() * 380;
               }
             }
           }
-          // 3) 다른 실제 단원(원격 플레이어): 60fps 부드러운 위치 보간 (Lerp) + 실제 이동 방향 보정
+          // 3) 다른 실제 단원(원격 플레이어): 60fps 부드러운 위치 보간 (Lerp)
           else if (p.netX !== undefined && p.netY !== undefined) {
             const dx = p.netX - p.x;
             const dy = p.netY - p.y;
@@ -3151,7 +3215,7 @@ export default function App() {
               stateChanged = true;
               const alpha = Math.min(1, dt * 15);
               let remoteDir = p.dir || 'down';
-              if (dist > 2) {
+              if (dist > 8) {
                 if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
                   remoteDir = dx > 0 ? 'right' : 'left';
                 } else {
@@ -3177,8 +3241,8 @@ export default function App() {
             if (p.isMoving || p.targetX !== nextTargetX) {
               stateChanged = true;
               const stopped = { ...p, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
-              if (p.id === myId) {
-                syncPlayerToFirestore(stopped, true);
+              if (p.id === lMyId) {
+                lSyncPlayer(stopped, true);
               }
               return stopped;
             }
@@ -3190,10 +3254,10 @@ export default function App() {
           let ny = p.y + vy * dt;
 
           // 충돌 체크 (X축, Y축 슬라이딩 처리)
-          if (isPositionBlocked(nx, ny, gameState.activeRoom)) {
-            if (!isPositionBlocked(nx, p.y, gameState.activeRoom)) {
+          if (lIsBlocked(nx, ny, pRoom)) {
+            if (!lIsBlocked(nx, p.y, pRoom)) {
               ny = p.y;
-            } else if (!isPositionBlocked(p.x, ny, gameState.activeRoom)) {
+            } else if (!lIsBlocked(p.x, ny, pRoom)) {
               nx = p.x;
             } else {
               nx = p.x;
@@ -3221,25 +3285,30 @@ export default function App() {
             }
           }
 
-          // 로비에서 열린 퀴즈방 출입문 포털에 도달했는지 체크 (생존자만 자동 입장)
+          // 로비에서 열린 퀴즈방 출입문 포털에 도달했는지 체크 (본인만 해당 방으로 입장!)
           if (
-            p.id === myId &&
+            p.id === lMyId &&
             p.status === 'alive' &&
-            gameState.activeRoom === 'lobby' &&
-            gameState.openRoom !== 'none'
+            pRoom === 'lobby' &&
+            lGameState.openRoom !== 'none' &&
+            !enteringPortalRef.current
           ) {
-            const openPortal = PORTALS[gameState.openRoom];
+            const openPortal = PORTALS[lGameState.openRoom];
             if (
               openPortal &&
               Math.hypot(nx - openPortal.entryX, ny - openPortal.entryY) < 42
             ) {
-              // 포털 입장 트리거!
-              setTimeout(() => handleEnterQuizRoom(gameState.openRoom), 50);
+              enteringPortalRef.current = true;
+              const targetRoomKey = lGameState.openRoom;
+              setTimeout(() => {
+                lEnterRoom(targetRoomKey);
+                setTimeout(() => { enteringPortalRef.current = false; }, 600);
+              }, 50);
             }
           }
 
           const selectedChoice =
-            p.status === 'alive' && gameState.activeRoom !== 'lobby'
+            p.status === 'alive' && pRoom !== 'lobby'
               ? nx < 580
                 ? 'A'
                 : nx > 620
@@ -3260,9 +3329,9 @@ export default function App() {
         });
 
         if (stateChanged) {
-          const me = nextPlayers.find((p) => p.id === myId);
+          const me = nextPlayers.find((p) => p.id === lMyId);
           if (me && me.isMoving) {
-            syncPlayerToFirestore(me);
+            lSyncPlayer(me);
           }
           return nextPlayers;
         }
@@ -3270,12 +3339,12 @@ export default function App() {
       });
 
       // ==========================================
-      // CANVAS RENDERING PIPELINE (모바일 확대 카메라 팔로우 + Y-Sorting)
+      // CANVAS RENDERING PIPELINE (현재 보고 있는 방 기준 렌더링)
       // ==========================================
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const isMobileViewport = rect.width > 0 && rect.width < 640 && viewMode === 'player';
+        const isMobileViewport = rect.width > 0 && rect.width < 640 && lViewMode === 'player';
         const targetCanvasW = isMobileViewport ? Math.max(360, Math.round(rect.width * 1.5)) : MAP_WIDTH;
         const targetCanvasH = isMobileViewport ? Math.max(420, Math.round(rect.height * 1.5)) : MAP_HEIGHT;
 
@@ -3293,7 +3362,7 @@ export default function App() {
           zoom = Math.max(canvas.height / MAP_HEIGHT, (canvas.width / MAP_WIDTH) * 1.65);
           const viewWorldW = canvas.width / zoom;
           const viewWorldH = canvas.height / zoom;
-          const me = playersRef.current.find((p) => p.id === myId);
+          const me = playersRef.current.find((p) => p.id === lMyId);
           const focusX = me ? me.x : 600;
           const focusY = me ? me.y - 40 : 460;
           const desiredX = Math.max(0, Math.min(MAP_WIDTH - viewWorldW, focusX - viewWorldW / 2));
@@ -3312,27 +3381,29 @@ export default function App() {
           ctx.translate(-camX, -camY);
         }
 
-        if (gameState.activeRoom === 'lobby') {
-          // 1) 음악실 바닥 & 벽면 & 포털 렌더링
-          drawMusicRoomBackground(ctx, time, gameState);
+        const visiblePlayers = lActivePlayers.filter((p) => (p.room || 'lobby') === lViewRoom);
 
-          // 2) Y-Sorting: 가구 오브젝트들과 참가자 아바타들을 Y좌표 기준으로 정렬하여 렌더링
-          const furnitureList = getFurnitureDrawables(gameState.noticeText);
+        if (lViewRoom === 'lobby') {
+          // 1) 음악실 바닥 & 벽면 & 포털 렌더링
+          drawMusicRoomBackground(ctx, time, lGameState);
+
+          // 2) Y-Sorting: 가구 오브젝트들과 로비 참가자 아바타들을 Y좌표 기준으로 정렬하여 렌더링
+          const furnitureList = getFurnitureDrawables(lGameState.noticeText);
 
           const renderables = [
             ...furnitureList.map((f) => ({ type: 'furniture', sortY: f.sortY, draw: f.draw })),
-            ...activePlayers.map((p) => ({
+            ...visiblePlayers.map((p) => ({
               type: 'avatar',
               sortY: p.y,
-              draw: (c) => drawChibiAvatar(c, p, p.id === myId, time)
+              draw: (c) => drawChibiAvatar(c, p, p.id === lMyId, time)
             }))
           ];
 
           renderables.sort((a, b) => a.sortY - b.sortY);
           renderables.forEach((item) => item.draw(ctx));
 
-          // 3) Phase 1 검증용 디버그 오버레이 (충돌 히트박스 & Y-Sorting 기준선 표시)
-          if (showCollisionDebug) {
+          // 3) Phase 1 검증용 디버그 오버레이
+          if (lShowDebug) {
             ctx.save();
             LOBBY_OBSTACLES.forEach((obs) => {
               ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
@@ -3355,10 +3426,10 @@ export default function App() {
           }
         } else {
           // 퀴즈방 (음악 퀴즈방 / 인물 퀴즈방) 렌더링
-          drawQuizRoomBackground(ctx, time, gameState, currentQuiz);
+          drawQuizRoomBackground(ctx, time, lGameState, lCurrentQuiz, lViewRoom);
 
-          const sortedPlayers = [...activePlayers].sort((a, b) => a.y - b.y);
-          sortedPlayers.forEach((p) => drawChibiAvatar(ctx, p, p.id === myId, time));
+          const sortedPlayers = [...visiblePlayers].sort((a, b) => a.y - b.y);
+          sortedPlayers.forEach((p) => drawChibiAvatar(ctx, p, p.id === lMyId, time));
         }
 
         // 로비 및 퀴즈방 전체 크리스마스 흩날리는 눈송이 파티클 FX
@@ -3371,21 +3442,35 @@ export default function App() {
 
     animationFrameId = requestAnimationFrame(updateAndRender);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [
-    activePlayers,
-    gameState,
-    currentQuiz,
-    myId,
-    showCollisionDebug,
-    isPositionBlocked
-  ]);
+  }, []);
 
   // ==========================================
   // 9. HOST / ADMIN CONTROL FUNCTIONS
   // ==========================================
-  // 특정 퀴즈방으로 전원 입장 또는 개방
+  // 어드민 전용 화면 전환 (참가자들을 강제 이동시키지 않고 어드민 화면만 이동! 옵션 시 /screen 송출 화면만 연동)
+  const handleAdminSwitchScreen = (roomKey) => {
+    soundFX.playSelect();
+    setAdminViewRoom(roomKey);
+    if (syncScreenWithAdmin) {
+      const nextPatch = { activeRoom: roomKey };
+      if (roomKey !== 'lobby' && gameState.quizPhase === 'waiting') {
+        const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
+        const nextDur = firstRoomQuiz.duration || 15;
+        setQuestionDuration(nextDur);
+        nextPatch.currentQuizId = firstRoomQuiz.id;
+        nextPatch.timer = nextDur;
+        nextPatch.maxTimer = nextDur;
+        nextPatch.trapdoorOpen = false;
+        nextPatch.trapdoorProgress = 0;
+      }
+      broadcastState(nextPatch);
+    }
+  };
+
+  // (비상/일괄 이동용) 특정 퀴즈방으로 전원 입장 또는 개방
   const handleEnterQuizRoom = (roomKey) => {
     soundFX.playSelect();
+    setAdminViewRoom(roomKey);
     const firstRoomQuiz = quizzes.find((q) => q.room === roomKey) || quizzes[0];
     const nextDur = firstRoomQuiz.duration || 15;
     setQuestionDuration(nextDur);
@@ -3638,6 +3723,7 @@ export default function App() {
     soundFX.playSelect();
     manualFallTokensRef.current = {};
     setWinnerOverlayDismissed(false);
+    setAdminViewRoom('lobby');
     broadcastState({
       activeRoom: 'lobby',
       quizPhase: 'waiting',
@@ -3698,15 +3784,16 @@ export default function App() {
     });
   };
 
-  // 실시간 A / B 분포 및 생존자 통계
+  // 실시간 A / B 분포 및 생존자 통계 (현재 보고 있는 방 기준)
   const roomStats = useMemo(() => {
-    const alive = players.filter((p) => p.status === 'alive' || p.status === 'cheering');
-    const spectators = players.filter((p) => p.status === 'spectator' || p.status === 'falling');
+    const inRoom = activePlayers.filter((p) => (p.room || 'lobby') === currentViewRoom);
+    const alive = inRoom.filter((p) => p.status === 'alive' || p.status === 'cheering');
+    const spectators = inRoom.filter((p) => p.status === 'spectator' || p.status === 'falling');
     const countA = alive.filter((p) => p.x < 580).length;
     const countB = alive.filter((p) => p.x > 620).length;
     const countNeutral = alive.length - countA - countB;
     return { aliveCount: alive.length, spectatorCount: spectators.length, countA, countB, countNeutral };
-  }, [players]);
+  }, [activePlayers, currentViewRoom]);
 
   // 누적 점수 순위표 정렬
   const sortedLeaderboard = useMemo(() => {
@@ -3848,31 +3935,70 @@ export default function App() {
           <div className="w-full max-w-[1100px] mb-2 flex flex-wrap items-center justify-between gap-2 bg-stone-900/90 border border-stone-800 px-3 py-2 rounded-2xl shadow-md">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] sm:text-xs font-bold whitespace-nowrap">
-                {gameState.activeRoom === 'lobby'
+                {currentViewRoom === 'lobby'
                   ? '🎹 한우리 20기 음악실'
-                  : gameState.activeRoom === 'music'
+                  : currentViewRoom === 'music'
                   ? '🎵 음악 퀴즈방'
                   : '👤 인물 퀴즈방'}
               </span>
 
-              {gameState.activeRoom === 'lobby' ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-stone-300">
-                  <span className="whitespace-nowrap">열린 방:</span>
-                  {gameState.openRoom === 'music' && (
+              {viewMode === 'admin' && (
+                <div className="flex items-center gap-1 bg-stone-950/90 p-0.5 rounded-xl border border-stone-700">
+                  {[
+                    { key: 'lobby', label: '🎹 로비' },
+                    { key: 'music', label: '🎵 음악방' },
+                    { key: 'person', label: '👤 인물방' }
+                  ].map((tab) => (
                     <button
-                      onClick={() => handleEnterQuizRoom('music')}
-                      className="px-2.5 py-1 rounded-lg bg-pink-500 hover:bg-pink-400 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
+                      key={tab.key}
+                      type="button"
+                      onClick={() => handleAdminSwitchScreen(tab.key)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition whitespace-nowrap ${
+                        adminViewRoom === tab.key
+                          ? 'bg-amber-400 text-stone-950 shadow'
+                          : 'text-stone-300 hover:bg-stone-800'
+                      }`}
+                      title="참가자를 강제 이동시키지 않고 어드민 화면만 전환합니다"
                     >
-                      <DoorOpen className="w-3.5 h-3.5" /> 음악 퀴즈방 입장
+                      {tab.label}
                     </button>
+                  ))}
+                </div>
+              )}
+
+              {currentViewRoom === 'lobby' ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-stone-300">
+                  <span className="whitespace-nowrap">열린 문:</span>
+                  {gameState.openRoom === 'music' && (
+                    viewMode === 'player' ? (
+                      <button
+                        onClick={() => handlePlayerEnterRoom('music')}
+                        className="px-2.5 py-1 rounded-lg bg-pink-500 hover:bg-pink-400 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <DoorOpen className="w-3.5 h-3.5" /> 음악 퀴즈방 입장
+                      </button>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-lg bg-pink-500/20 border border-pink-400/40 text-pink-200 font-bold whitespace-nowrap">
+                        🎵 음악 퀴즈방 개방중
+                      </span>
+                    )
                   )}
                   {gameState.openRoom === 'person' && (
-                    <button
-                      onClick={() => handleEnterQuizRoom('person')}
-                      className="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
-                    >
-                      <DoorOpen className="w-3.5 h-3.5" /> 인물 퀴즈방 입장
-                    </button>
+                    viewMode === 'player' ? (
+                      <button
+                        onClick={() => handlePlayerEnterRoom('person')}
+                        className="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <DoorOpen className="w-3.5 h-3.5" /> 인물 퀴즈방 입장
+                      </button>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold whitespace-nowrap">
+                        👤 인물 퀴즈방 개방중
+                      </span>
+                    )
+                  )}
+                  {gameState.openRoom === 'none' && (
+                    <span className="text-stone-500">대기중</span>
                   )}
                 </div>
               ) : (
@@ -3881,7 +4007,7 @@ export default function App() {
                     생존 {roomStats.aliveCount}명
                   </span>
                   <span className="px-2 py-0.5 rounded bg-stone-800 text-stone-400 whitespace-nowrap">
-                    관전 {roomStats.spectatorCount}명
+                    유령/관전 {roomStats.spectatorCount}명
                   </span>
                   <span className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold whitespace-nowrap">
                     A: {roomStats.countA}명
@@ -3895,7 +4021,7 @@ export default function App() {
 
             {/* 퀴즈 카운트다운 타이머 & 내 점수 */}
             <div className="flex flex-wrap items-center gap-2">
-              {gameState.activeRoom !== 'lobby' && (
+              {currentViewRoom !== 'lobby' && (
                 <div
                   className={`px-2.5 py-1 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-1.5 border whitespace-nowrap ${
                     gameState.quizPhase === 'question' && gameState.timer <= 5
@@ -3951,15 +4077,15 @@ export default function App() {
             />
 
             {/* 우상단 참가자 수 캡슐 (로비에서만 표시 — 퀴즈방에서는 질문 텍스트를 가리지 않도록 숨김) */}
-            {gameState.activeRoom === 'lobby' && (
+            {currentViewRoom === 'lobby' && (
               <div className="absolute top-2.5 right-2.5 bg-stone-900/80 backdrop-blur-md border border-stone-600/60 px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] sm:text-sm font-bold text-stone-100 shadow-lg pointer-events-none">
                 <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
-                <span>참가자 {activePlayers.length}명</span>
+                <span>로비 {activePlayers.filter((p) => (p.room || 'lobby') === 'lobby').length}명 / 전체 {activePlayers.length}명</span>
               </div>
             )}
 
             {/* 최후의 생존자 우승 발표 오버레이 */}
-            {gameState.quizPhase === 'winner' && !winnerOverlayDismissed && (
+            {currentViewRoom !== 'lobby' && gameState.quizPhase === 'winner' && !winnerOverlayDismissed && (
               <div className="absolute inset-0 bg-stone-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20 animate-fade-in">
                 <div className="w-20 h-20 rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center mb-3 animate-bounce">
                   <Crown className="w-11 h-11 text-amber-300" />
@@ -3992,7 +4118,7 @@ export default function App() {
           </div>
 
           {/* 퀴즈방 안일 때: 캔버스 바로 아래에 A / B 자동이동 버튼 배치 (캔버스 가림 없음!) */}
-          {gameState.activeRoom !== 'lobby' && myPlayer?.status === 'alive' && (
+          {currentViewRoom !== 'lobby' && myPlayer?.status === 'alive' && (
             <div className="w-full max-w-[1100px] mt-2.5 flex items-center gap-2.5 justify-center">
               <button
                 onClick={() => handleSelectZoneAutoWalk('A')}
@@ -4038,7 +4164,7 @@ export default function App() {
                   빠른 출입문 이동 & 감정표현
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {gameState.activeRoom === 'lobby' ? (
+                  {currentViewRoom === 'lobby' ? (
                     <>
                       <button
                         onClick={() => handleWalkToPortal('music')}
@@ -4055,10 +4181,10 @@ export default function App() {
                     </>
                   ) : (
                     <button
-                      onClick={handleReturnToLobby}
+                      onClick={handlePlayerReturnToLobby}
                       className="w-full px-3 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold"
                     >
-                      🎹 음악실 로비로 돌아가기
+                      🎹 나만 음악실 로비로 돌아가기
                     </button>
                   )}
                 </div>
@@ -4137,52 +4263,120 @@ export default function App() {
               </span>
             </div>
 
-            {/* 1. 퀴즈방 개방 및 이동 제어 */}
-            <div className="bg-stone-950/80 p-3.5 rounded-xl border border-stone-800 space-y-2.5">
-              <h3 className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                <DoorOpen className="w-4 h-4" /> 1단계: 퀴즈방 개방 및 단원 이동
-              </h3>
-              <div className="grid grid-cols-2 gap-2">
+            {/* 1. 어드민 화면 전환 및 퀴즈방 문 열기 */}
+            <div className="bg-stone-950/80 p-3.5 rounded-xl border border-stone-800 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <Eye className="w-4 h-4" /> 어드민 화면 전환 (내 화면만 이동)
+                </h3>
+                <label className="flex items-center gap-1 text-[11px] text-stone-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={syncScreenWithAdmin}
+                    onChange={(e) => setSyncScreenWithAdmin(e.target.checked)}
+                    className="rounded accent-sky-400"
+                  />
+                  <span>스크린도 함께 전환</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
-                  onClick={() => broadcastState({ openRoom: 'music' })}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
-                    gameState.openRoom === 'music'
-                      ? 'bg-pink-500 text-stone-950 border-pink-300'
-                      : 'bg-stone-900 text-stone-300 border-stone-700'
+                  type="button"
+                  onClick={() => handleAdminSwitchScreen('lobby')}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                    adminViewRoom === 'lobby'
+                      ? 'bg-amber-400 text-stone-950 border-amber-200'
+                      : 'bg-stone-900 text-stone-300 border-stone-700 hover:bg-stone-800'
                   }`}
                 >
-                  🎵 음악 퀴즈방 문 열기
+                  🎹 로비 화면
                 </button>
                 <button
-                  onClick={() => broadcastState({ openRoom: 'person' })}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
-                    gameState.openRoom === 'person'
-                      ? 'bg-sky-400 text-stone-950 border-sky-200'
-                      : 'bg-stone-900 text-stone-300 border-stone-700'
+                  type="button"
+                  onClick={() => handleAdminSwitchScreen('music')}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                    adminViewRoom === 'music'
+                      ? 'bg-pink-500 text-stone-950 border-pink-300'
+                      : 'bg-stone-900 text-stone-300 border-stone-700 hover:bg-stone-800'
                   }`}
                 >
-                  👤 인물 퀴즈방 문 열기
+                  🎵 음악방 화면
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAdminSwitchScreen('person')}
+                  className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                    adminViewRoom === 'person'
+                      ? 'bg-sky-400 text-stone-950 border-sky-200'
+                      : 'bg-stone-900 text-stone-300 border-stone-700 hover:bg-stone-800'
+                  }`}
+                >
+                  👤 인물방 화면
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 pt-1">
-                <button
-                  onClick={() => handleEnterQuizRoom('music')}
-                  className="py-2 rounded-lg bg-pink-600/30 hover:bg-pink-600/50 border border-pink-500/40 text-pink-200 text-xs font-bold"
-                >
-                  음악방 전원입장
-                </button>
-                <button
-                  onClick={() => handleEnterQuizRoom('person')}
-                  className="py-2 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-500/40 text-sky-200 text-xs font-bold"
-                >
-                  인물방 전원입장
-                </button>
-                <button
-                  onClick={handleReturnToLobby}
-                  className="py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-200 text-xs font-bold"
-                >
-                  로비 전원복귀
-                </button>
+
+              <div className="pt-2 border-t border-stone-800/80 space-y-2">
+                <h3 className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <DoorOpen className="w-4 h-4" /> 출입문 개방 (단원들이 직접 걸어 들어옴)
+                </h3>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    onClick={() => broadcastState({ openRoom: 'music' })}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition ${
+                      gameState.openRoom === 'music'
+                        ? 'bg-pink-500 text-stone-950 border-pink-300'
+                        : 'bg-stone-900 text-stone-300 border-stone-700'
+                    }`}
+                  >
+                    🎵 음악방 문 열기
+                  </button>
+                  <button
+                    onClick={() => broadcastState({ openRoom: 'person' })}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition ${
+                      gameState.openRoom === 'person'
+                        ? 'bg-sky-400 text-stone-950 border-sky-200'
+                        : 'bg-stone-900 text-stone-300 border-stone-700'
+                    }`}
+                  >
+                    👤 인물방 문 열기
+                  </button>
+                  <button
+                    onClick={() => broadcastState({ openRoom: 'none' })}
+                    className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition ${
+                      gameState.openRoom === 'none'
+                        ? 'bg-stone-700 text-white border-stone-500'
+                        : 'bg-stone-900 text-stone-400 border-stone-700'
+                    }`}
+                  >
+                    🔒 문 닫기
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-stone-800/80 space-y-1.5">
+                <span className="text-[10px] text-stone-500 block">
+                  ※ 아래는 전체 단원 일괄 이동(행사 마무리·비상용)입니다:
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    onClick={() => handleEnterQuizRoom('music')}
+                    className="py-1.5 rounded-lg bg-pink-600/20 hover:bg-pink-600/40 border border-pink-500/30 text-pink-200 text-[11px] font-bold"
+                  >
+                    전체 음악방 이동
+                  </button>
+                  <button
+                    onClick={() => handleEnterQuizRoom('person')}
+                    className="py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 border border-sky-500/30 text-sky-200 text-[11px] font-bold"
+                  >
+                    전체 인물방 이동
+                  </button>
+                  <button
+                    onClick={handleReturnToLobby}
+                    className="py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-200 text-[11px] font-bold"
+                  >
+                    전체 로비 모으기
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -4381,7 +4575,12 @@ export default function App() {
                       className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 text-xs"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-bold text-stone-200 truncate">{p.nickname}</span>
+                        <span className="font-bold text-stone-200 truncate">
+                          {p.status === 'spectator' ? `👻 ${p.nickname}` : p.nickname}
+                        </span>
+                        <span className="text-[10px] px-1 py-0.5 rounded bg-stone-800 text-stone-300 shrink-0">
+                          {p.room === 'music' ? '음악방' : p.room === 'person' ? '인물방' : '로비'}
+                        </span>
                         <span className="text-[10px] text-stone-400 shrink-0">
                           ({p.selectedChoice ? `${p.selectedChoice}구역` : '미선택'})
                         </span>
