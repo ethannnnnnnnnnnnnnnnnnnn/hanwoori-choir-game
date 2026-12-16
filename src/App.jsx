@@ -3249,9 +3249,48 @@ export default function App() {
   }, []);
 
   const isCanvasDraggingRef = useRef(false);
+  const lastNativeTouchAtRef = useRef(0);
+  const lastPointerHandledAtRef = useRef(0);
+  const [landscapeBoxStyle, setLandscapeBoxStyle] = useState({});
+
+  // iOS Safari / 모바일 가로 회전 시 dvh·aspect-ratio 플렉스 계산 버그를 피해 실제 뷰포트 크기에 맞춰 3:2 캔버스 픽셀 크기 고정
+  useEffect(() => {
+    const updateLandscapeBox = () => {
+      if (typeof window === 'undefined') return;
+      const vv = window.visualViewport;
+      const vw = vv ? vv.width : window.innerWidth;
+      const vh = vv ? vv.height : window.innerHeight;
+      if (vw > vh && vh > 0 && vh < 560) {
+        const availH = Math.max(190, Math.floor(vh - 96));
+        const maxW = Math.min(vw - 20, Math.floor(availH * 1.5), 1100);
+        const finalW = Math.max(280, maxW);
+        const finalH = Math.round(finalW / 1.5);
+        setLandscapeBoxStyle({ width: `${finalW}px`, height: `${finalH}px`, minHeight: 0, maxWidth: 'none' });
+      } else {
+        setLandscapeBoxStyle({});
+      }
+    };
+    let delayedTimer = null;
+    const handleOrientationOrResize = () => {
+      updateLandscapeBox();
+      if (delayedTimer) clearTimeout(delayedTimer);
+      delayedTimer = setTimeout(updateLandscapeBox, 260);
+    };
+    updateLandscapeBox();
+    window.addEventListener('resize', handleOrientationOrResize);
+    window.addEventListener('orientationchange', handleOrientationOrResize);
+    window.visualViewport?.addEventListener('resize', handleOrientationOrResize);
+    return () => {
+      if (delayedTimer) clearTimeout(delayedTimer);
+      window.removeEventListener('resize', handleOrientationOrResize);
+      window.removeEventListener('orientationchange', handleOrientationOrResize);
+      window.visualViewport?.removeEventListener('resize', handleOrientationOrResize);
+    };
+  }, []);
 
   // 화면(캔버스) 직접 터치/클릭/드래그 시 해당 위치로 자동 이동 (귀신 관전자도 자유 이동 가능)
-  const movePlayerToPointer = (e) => {
+  const movePlayerToClientXY = useCallback((clientX, clientY) => {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
     if (!hasJoinedRef.current || viewModeRef.current !== 'player') return;
     const lMyId = myIdRef.current;
     const me = playersRef.current.find((p) => p.id === lMyId);
@@ -3274,44 +3313,111 @@ export default function App() {
     const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     const safeCamX = Number.isFinite(camX) ? camX : 0;
     const safeCamY = Number.isFinite(camY) ? camY : 0;
-    const canvasX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    const canvasY = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    const canvasX = ((clientX - rect.left) / rect.width) * canvas.width;
+    const canvasY = ((clientY - rect.top) / rect.height) * canvas.height;
     const rawX = safeCamX + canvasX / safeZoom;
     const rawY = safeCamY + canvasY / safeZoom;
     if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return;
     const targetX = Math.max(60, Math.min(MAP_WIDTH - 60, rawX));
     const targetY = Math.max(250, Math.min(MAP_HEIGHT - 35, rawY));
 
-    commitPlayers((prev) =>
-      prev.map((p) => (p.id === lMyId ? { ...p, targetX, targetY } : p))
+    commitPlayers(
+      (prev) => prev.map((p) => (p.id === lMyId ? { ...p, targetX, targetY } : p)),
+      false
     );
-  };
+  }, [commitPlayers]);
+
+  // iPhone Safari / 카카오톡 WebView 가로모드에서 PointerEvent 누락 및 스크롤 가로채기 방지를 위해 non-passive 터치 리스너 직접 바인딩
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let isTouchActive = false;
+
+    const extractTouchXY = (ev) => {
+      const t = ev.touches?.[0] || ev.changedTouches?.[0];
+      return t ? { x: t.clientX, y: t.clientY } : null;
+    };
+
+    const onNativeTouchStart = (ev) => {
+      if (!hasJoinedRef.current || viewModeRef.current !== 'player') return;
+      if (ev.cancelable) ev.preventDefault();
+      isTouchActive = true;
+      lastNativeTouchAtRef.current = performance.now();
+      const pos = extractTouchXY(ev);
+      if (pos) movePlayerToClientXY(pos.x, pos.y);
+    };
+
+    const onNativeTouchMove = (ev) => {
+      if (!isTouchActive || !hasJoinedRef.current || viewModeRef.current !== 'player') return;
+      if (ev.cancelable) ev.preventDefault();
+      lastNativeTouchAtRef.current = performance.now();
+      const pos = extractTouchXY(ev);
+      if (pos) movePlayerToClientXY(pos.x, pos.y);
+    };
+
+    const onNativeTouchEnd = (ev) => {
+      if (!isTouchActive) return;
+      isTouchActive = false;
+      if (ev.cancelable) ev.preventDefault();
+      lastNativeTouchAtRef.current = performance.now();
+      const pos = extractTouchXY(ev);
+      if (pos) movePlayerToClientXY(pos.x, pos.y);
+    };
+
+    canvas.addEventListener('touchstart', onNativeTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onNativeTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onNativeTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onNativeTouchEnd, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', onNativeTouchStart);
+      canvas.removeEventListener('touchmove', onNativeTouchMove);
+      canvas.removeEventListener('touchend', onNativeTouchEnd);
+      canvas.removeEventListener('touchcancel', onNativeTouchEnd);
+    };
+  }, [hasJoined, viewMode, movePlayerToClientXY]);
 
   const handleCanvasPointerDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'touch' && performance.now() - lastNativeTouchAtRef.current < 400) return;
     isCanvasDraggingRef.current = true;
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    } catch {
-      // 일부 모바일/임베디드 브라우저에서 pointer capture 미지원 시 무시
+    lastPointerHandledAtRef.current = performance.now();
+    // iOS Safari에서는 터치 시 setPointerCapture가 제스처를 잠글 수 있어 마우스에서만 사용
+    if (e.pointerType === 'mouse') {
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // ignore
+      }
     }
-    movePlayerToPointer(e);
+    movePlayerToClientXY(e.clientX, e.clientY);
   };
 
   const handleCanvasPointerMove = (e) => {
     if (!isCanvasDraggingRef.current) return;
-    movePlayerToPointer(e);
+    if (e.pointerType === 'touch' && performance.now() - lastNativeTouchAtRef.current < 400) return;
+    lastPointerHandledAtRef.current = performance.now();
+    movePlayerToClientXY(e.clientX, e.clientY);
   };
 
   const handleCanvasPointerUp = (e) => {
     isCanvasDraggingRef.current = false;
-    try {
-      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
-        e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (e.pointerType === 'mouse') {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
+  };
+
+  const handleCanvasClickFallback = (e) => {
+    const now = performance.now();
+    if (now - lastNativeTouchAtRef.current < 450 || now - lastPointerHandledAtRef.current < 450) {
+      return;
+    }
+    movePlayerToClientXY(e.clientX, e.clientY);
   };
 
   // 퀴즈방 A / B 버튼 터치 시 해당 구역으로 자동 이동 (방식 B)
@@ -5087,8 +5193,11 @@ export default function App() {
             </div>
           </div>
 
-          {/* 캔버스 래퍼 (세로 모바일은 58dvh 확보, 가로/데스크톱은 화면 높이에 맞춰 3:2 전체 맵이 한눈에 들어오도록 제한) */}
-          <div className="relative w-full max-w-[1100px] sm:max-w-[min(1100px,max(360px,calc((100dvh_-_88px)*1.5)))] landscape:max-w-[min(1100px,max(360px,calc((100dvh_-_88px)*1.5)))] mx-auto h-[58dvh] min-h-[240px] sm:h-auto sm:min-h-0 sm:aspect-[3/2] landscape:h-auto landscape:min-h-0 landscape:aspect-[3/2] rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-900/50 bg-stone-900">
+          {/* 캔버스 래퍼 (세로 모바일은 58dvh 확보, 가로/데스크톱은 3:2 전체 맵 유지 + 모바일 가로모드는 JS 실측 픽셀 고정) */}
+          <div
+            style={landscapeBoxStyle}
+            className="relative w-full max-w-[1100px] mx-auto h-[58dvh] min-h-[240px] sm:h-auto sm:min-h-0 sm:aspect-[3/2] rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-900/50 bg-stone-900"
+          >
             <canvas
               ref={canvasRef}
               width={MAP_WIDTH}
@@ -5097,7 +5206,9 @@ export default function App() {
               onPointerMove={handleCanvasPointerMove}
               onPointerUp={handleCanvasPointerUp}
               onPointerCancel={handleCanvasPointerUp}
-              className="w-full h-full block cursor-pointer touch-none select-none"
+              onClick={handleCanvasClickFallback}
+              style={{ touchAction: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
+              className="relative z-10 w-full h-full block cursor-pointer touch-none select-none"
             />
             {photoFlash && (
               <div className="absolute inset-0 bg-white/85 pointer-events-none z-30 transition-opacity duration-200" />
@@ -5105,7 +5216,7 @@ export default function App() {
 
             {/* 우상단 참가자 수 캡슐 (로비에서만 표시 — 퀴즈방에서는 질문 텍스트를 가리지 않도록 숨김) */}
             {currentViewRoom === 'lobby' && (
-              <div className="absolute top-2.5 right-2.5 bg-stone-900/80 backdrop-blur-md border border-stone-600/60 px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] sm:text-sm font-bold text-stone-100 shadow-lg pointer-events-none">
+              <div className="absolute top-2.5 right-2.5 z-20 bg-stone-900/80 backdrop-blur-md border border-stone-600/60 px-3 py-1 rounded-full flex items-center gap-1.5 text-[11px] sm:text-sm font-bold text-stone-100 shadow-lg pointer-events-none">
                 <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
                 <span>로비 {activePlayers.filter((p) => (p.room || 'lobby') === 'lobby').length}명 / 전체 {activePlayers.length}명</span>
               </div>
