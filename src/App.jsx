@@ -460,7 +460,7 @@ const INITIAL_QUIZZES = [
   {
     id: 'p8',
     room: 'person',
-    title: '합창단 Q8. 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
+    title: '합창단 Q8. 입을 다문 채 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
     desc: 'OX 퀴즈! 직접 해봐도 좋아요! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
