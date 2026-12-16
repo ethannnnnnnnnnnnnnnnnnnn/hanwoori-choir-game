@@ -6,7 +6,7 @@ import {
   ChevronRight, ChevronLeft, Award, Crown, Compass, Layers,
   Smartphone, Monitor, Sliders, Bell, Heart, HandMetal, Smile,
   ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RefreshCw, LogOut,
-  Plus, Trash2, Edit3, Check, AlertTriangle, Radio
+  Plus, Trash2, Edit3, Check, AlertTriangle, Radio, Camera, Download, Share2
 } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
 import {
@@ -444,6 +444,12 @@ class SoundEngine {
   playSelect() {
     this.playTone(523.25, 0.1, 'triangle', 0, 0.1);
     this.playTone(659.25, 0.12, 'triangle', 0.08, 0.1);
+  }
+
+  playShutter() {
+    this.playTone(1200, 0.04, 'triangle', 0, 0.14);
+    this.playTone(880, 0.07, 'sine', 0.045, 0.12);
+    this.playTone(1318.5, 0.12, 'triangle', 0.09, 0.1);
   }
 
   playTick(urgent = false) {
@@ -1984,6 +1990,52 @@ function drawChibiAvatar(ctx, player, isMe, time) {
   }
 }
 
+// 3.4-b 공통 월드 씬 렌더러 (실시간 60fps 캔버스 + 전체 화면 기념사진 캡처가 동일 로직 공유)
+function renderWorldScene(ctx, { viewRoom, gameState, currentQuiz, visiblePlayers, myId, time, showDebug = false }) {
+  if (viewRoom === 'lobby') {
+    drawMusicRoomBackground(ctx, time, gameState);
+    const furnitureList = getFurnitureDrawables(gameState.noticeText);
+    const renderables = [
+      ...furnitureList.map((f) => ({ type: 'furniture', sortY: f.sortY, draw: f.draw })),
+      ...visiblePlayers.map((p) => ({
+        type: 'avatar',
+        sortY: p.y,
+        draw: (c) => drawChibiAvatar(c, p, p.id === myId, time)
+      }))
+    ];
+    renderables.sort((a, b) => a.sortY - b.sortY);
+    renderables.forEach((item) => item.draw(ctx));
+
+    if (showDebug) {
+      ctx.save();
+      LOBBY_OBSTACLES.forEach((obs) => {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(`충돌:${obs.name} (sortY:${obs.sortY})`, obs.x + 6, obs.y + 16);
+      });
+      Object.values(PORTALS).forEach((pt) => {
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(pt.x, pt.y, pt.w, pt.h);
+        ctx.setLineDash([]);
+      });
+      ctx.restore();
+    }
+  } else {
+    drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom);
+    const sortedPlayers = [...visiblePlayers].sort((a, b) => a.y - b.y);
+    sortedPlayers.forEach((p) => drawChibiAvatar(ctx, p, p.id === myId, time));
+  }
+
+  drawChristmasSnow(ctx, time);
+}
+
 // 3.5 아바타 선택용 실물 미니 컴포넌트 (일러스트 크롭 실물 스프라이트 렌더링)
 function AvatarThumbnail({ avatarId, size = 64 }) {
   const preset = AVATAR_PRESETS.find((p) => p.id === avatarId) || AVATAR_PRESETS[0];
@@ -2094,6 +2146,8 @@ export default function App() {
   // 디버그 오버레이 & 모달 상태
   const [showCollisionDebug, setShowCollisionDebug] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+  const [photoModal, setPhotoModal] = useState(null);
+  const [photoFlash, setPhotoFlash] = useState(false);
   const [winnerOverlayDismissed, setWinnerOverlayDismissed] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
 
@@ -2998,14 +3052,20 @@ export default function App() {
     };
   }, []);
 
-  // 화면(캔버스) 직접 터치/클릭 시 해당 위치로 자동 이동 (귀신 관전자도 자유 이동 가능)
-  const handleCanvasPointerDown = (e) => {
-    if (!hasJoined || viewMode !== 'player') return;
-    if (!myPlayer || (myPlayer.status !== 'alive' && myPlayer.status !== 'cheering' && myPlayer.status !== 'spectator')) return;
+  const isCanvasDraggingRef = useRef(false);
+
+  // 화면(캔버스) 직접 터치/클릭/드래그 시 해당 위치로 자동 이동 (귀신 관전자도 자유 이동 가능)
+  const movePlayerToPointer = (e) => {
+    if (!hasJoinedRef.current || viewModeRef.current !== 'player') return;
+    const lMyId = myIdRef.current;
+    const me = playersRef.current.find((p) => p.id === lMyId);
+    if (!me || (me.status !== 'alive' && me.status !== 'cheering' && me.status !== 'spectator')) return;
+    const lRoom = me.room || 'lobby';
+    const lGame = gameStateRef.current;
     if (
-      myPlayer.status !== 'spectator' &&
-      currentViewRoom !== 'lobby' &&
-      (gameState.quizPhase === 'locked' || gameState.quizPhase === 'revealed')
+      me.status !== 'spectator' &&
+      lRoom !== 'lobby' &&
+      (lGame.quizPhase === 'locked' || lGame.quizPhase === 'revealed')
     ) {
       return;
     }
@@ -3027,8 +3087,35 @@ export default function App() {
     const targetY = Math.max(250, Math.min(MAP_HEIGHT - 35, rawY));
 
     commitPlayers((prev) =>
-      prev.map((p) => (p.id === myId ? { ...p, targetX, targetY } : p))
+      prev.map((p) => (p.id === lMyId ? { ...p, targetX, targetY } : p))
     );
+  };
+
+  const handleCanvasPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    isCanvasDraggingRef.current = true;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // 일부 모바일/임베디드 브라우저에서 pointer capture 미지원 시 무시
+    }
+    movePlayerToPointer(e);
+  };
+
+  const handleCanvasPointerMove = (e) => {
+    if (!isCanvasDraggingRef.current) return;
+    movePlayerToPointer(e);
+  };
+
+  const handleCanvasPointerUp = (e) => {
+    isCanvasDraggingRef.current = false;
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
   };
 
   // 퀴즈방 A / B 버튼 터치 시 해당 구역으로 자동 이동 (방식 B)
@@ -3792,7 +3879,8 @@ export default function App() {
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const isMobileViewport = rect.width > 0 && rect.width < 640 && lViewMode === 'player';
+        // 세로(포트레이트) 모바일에서만 캐릭터 중심으로 확대하고, 가로/넓은 화면에서는 방 전체(3:2) 표시
+        const isMobileViewport = rect.width > 0 && rect.width < 640 && rect.height >= rect.width * 0.85 && lViewMode === 'player';
         const targetCanvasW = isMobileViewport ? Math.max(360, Math.round(rect.width * 1.5)) : MAP_WIDTH;
         const targetCanvasH = isMobileViewport ? Math.max(420, Math.round(rect.height * 1.5)) : MAP_HEIGHT;
 
@@ -3830,58 +3918,15 @@ export default function App() {
         }
 
         const visiblePlayers = liveActivePlayers.filter((p) => (p.room || 'lobby') === lViewRoom);
-
-        if (lViewRoom === 'lobby') {
-          // 1) 음악실 바닥 & 벽면 & 포털 렌더링
-          drawMusicRoomBackground(ctx, time, lGameState);
-
-          // 2) Y-Sorting: 가구 오브젝트들과 로비 참가자 아바타들을 Y좌표 기준으로 정렬하여 렌더링
-          const furnitureList = getFurnitureDrawables(lGameState.noticeText);
-
-          const renderables = [
-            ...furnitureList.map((f) => ({ type: 'furniture', sortY: f.sortY, draw: f.draw })),
-            ...visiblePlayers.map((p) => ({
-              type: 'avatar',
-              sortY: p.y,
-              draw: (c) => drawChibiAvatar(c, p, p.id === lMyId, time)
-            }))
-          ];
-
-          renderables.sort((a, b) => a.sortY - b.sortY);
-          renderables.forEach((item) => item.draw(ctx));
-
-          // 3) Phase 1 검증용 디버그 오버레이
-          if (lShowDebug) {
-            ctx.save();
-            LOBBY_OBSTACLES.forEach((obs) => {
-              ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
-              ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
-              ctx.strokeStyle = '#ef4444';
-              ctx.lineWidth = 2;
-              ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
-              ctx.fillStyle = '#ffffff';
-              ctx.font = 'bold 11px sans-serif';
-              ctx.fillText(`충돌:${obs.name} (sortY:${obs.sortY})`, obs.x + 6, obs.y + 16);
-            });
-            Object.values(PORTALS).forEach((pt) => {
-              ctx.strokeStyle = '#10b981';
-              ctx.lineWidth = 3;
-              ctx.setLineDash([6, 4]);
-              ctx.strokeRect(pt.x, pt.y, pt.w, pt.h);
-              ctx.setLineDash([]);
-            });
-            ctx.restore();
-          }
-        } else {
-          // 퀴즈방 (음악 퀴즈방 / 인물 퀴즈방) 렌더링
-          drawQuizRoomBackground(ctx, time, lGameState, lCurrentQuiz, lViewRoom);
-
-          const sortedPlayers = [...visiblePlayers].sort((a, b) => a.y - b.y);
-          sortedPlayers.forEach((p) => drawChibiAvatar(ctx, p, p.id === lMyId, time));
-        }
-
-        // 로비 및 퀴즈방 전체 크리스마스 흩날리는 눈송이 파티클 FX
-        drawChristmasSnow(ctx, time);
+        renderWorldScene(ctx, {
+          viewRoom: lViewRoom,
+          gameState: lGameState,
+          currentQuiz: lCurrentQuiz,
+          visiblePlayers,
+          myId: lMyId,
+          time,
+          showDebug: lShowDebug
+        });
         ctx.restore();
       }
 
@@ -4376,6 +4421,148 @@ export default function App() {
     });
   };
 
+  // 전체 화면(1200×800 풀맵 2배 해상도) 기념사진 촬영 — 모바일 줌 크롭 없이 모든 참가자를 한 장에 캡처
+  const closePhotoModal = useCallback(() => {
+    setPhotoModal((prev) => {
+      if (prev?.blobUrl) {
+        try { URL.revokeObjectURL(prev.blobUrl); } catch (e) {}
+      }
+      return null;
+    });
+  }, []);
+
+  const handleCaptureGroupPhoto = useCallback(() => {
+    soundFX.playShutter();
+    setPhotoFlash(true);
+    setTimeout(() => setPhotoFlash(false), 240);
+
+    try {
+      const offCanvas = document.createElement('canvas');
+      const scale = 2;
+      offCanvas.width = MAP_WIDTH * scale;
+      offCanvas.height = MAP_HEIGHT * scale;
+      const offCtx = offCanvas.getContext('2d');
+      if (!offCtx) return;
+
+      const activeMap = new Map();
+      playersRef.current.forEach((p) => {
+        if (p.isBot && !botsEnabledRef.current) return;
+        if (!p.nickname) return;
+        if (p.id === myIdRef.current && !hasJoinedRef.current && viewModeRef.current === 'player') return;
+        const ex = activeMap.get(p.nickname);
+        if (!ex || (p.lastActive || 0) > (ex.lastActive || 0)) {
+          activeMap.set(p.nickname, p);
+        }
+      });
+      const roomPlayers = Array.from(activeMap.values()).filter(
+        (p) => (p.room || 'lobby') === currentViewRoom
+      );
+
+      offCtx.save();
+      offCtx.scale(scale, scale);
+      renderWorldScene(offCtx, {
+        viewRoom: currentViewRoom,
+        gameState: gameStateRef.current,
+        currentQuiz,
+        visiblePlayers: roomPlayers,
+        myId: myIdRef.current,
+        time: animTimeRef.current,
+        showDebug: false
+      });
+
+      const roomLabel =
+        currentViewRoom === 'lobby'
+          ? '한우리 20기 음악실'
+          : currentViewRoom === 'music'
+          ? '음악 퀴즈방'
+          : '인물 퀴즈방';
+      const now = new Date();
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const dateText = `${now.getFullYear()}.${pad2(now.getMonth() + 1)}.${pad2(now.getDate())}`;
+      const stamp = `🎄 2026 삼성 한우리 합창단 20기 송년회 · ${roomLabel} (${roomPlayers.length}명) · ${dateText}`;
+
+      offCtx.font = 'bold 15px "Noto Sans KR", sans-serif';
+      const textW = offCtx.measureText(stamp).width;
+      const pillW = Math.min(MAP_WIDTH - 32, textW + 28);
+      const pillX = 16;
+      const pillY = MAP_HEIGHT - 46;
+      offCtx.fillStyle = 'rgba(12, 10, 9, 0.78)';
+      drawRoundedRect(offCtx, pillX, pillY, pillW, 32, 16);
+      offCtx.fill();
+      offCtx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+      offCtx.lineWidth = 1.5;
+      offCtx.stroke();
+      offCtx.fillStyle = '#fef3c7';
+      offCtx.textAlign = 'left';
+      offCtx.textBaseline = 'middle';
+      offCtx.fillText(stamp, pillX + 14, pillY + 16);
+      offCtx.restore();
+
+      const fileName = `hanwoori_20th_${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}.png`;
+      const dataUrl = offCanvas.toDataURL('image/png');
+
+      const openPreview = (blob = null) => {
+        const blobUrl = blob ? URL.createObjectURL(blob) : null;
+        const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
+        let canShareFiles = false;
+        try {
+          canShareFiles = Boolean(file && navigator.canShare && navigator.canShare({ files: [file] }));
+        } catch (e) {
+          canShareFiles = false;
+        }
+        setPhotoModal((prev) => {
+          if (prev?.blobUrl) {
+            try { URL.revokeObjectURL(prev.blobUrl); } catch (e) {}
+          }
+          return {
+            dataUrl,
+            blobUrl,
+            fileName,
+            file,
+            playerCount: roomPlayers.length,
+            roomLabel,
+            canShareFiles
+          };
+        });
+      };
+
+      if (offCanvas.toBlob) {
+        offCanvas.toBlob((blob) => openPreview(blob), 'image/png');
+      } else {
+        openPreview(null);
+      }
+    } catch (err) {
+      console.warn('Group photo capture error:', err);
+      alert('기념사진 촬영 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  }, [currentViewRoom, currentQuiz]);
+
+  const handleDownloadPhoto = useCallback(() => {
+    if (!photoModal) return;
+    const link = document.createElement('a');
+    link.href = photoModal.blobUrl || photoModal.dataUrl;
+    link.download = photoModal.fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, [photoModal]);
+
+  const handleShareSavePhoto = useCallback(async () => {
+    if (!photoModal) return;
+    if (photoModal.file && navigator.share) {
+      try {
+        await navigator.share({
+          files: [photoModal.file],
+          title: '삼성 한우리 합창단 20기 송년회 기념사진'
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    handleDownloadPhoto();
+  }, [photoModal, handleDownloadPhoto]);
+
   // 실시간 A / B 분포 및 생존자 통계 (현재 보고 있는 방 기준)
   const roomStats = useMemo(() => {
     const inRoom = activePlayers.filter((p) => (p.room || 'lobby') === currentViewRoom);
@@ -4519,6 +4706,18 @@ export default function App() {
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 font-bold">
                 📺 행사장 대형 스크린
               </span>
+            )}
+            {!isDedicatedScreen && (
+              <button
+                type="button"
+                onClick={handleCaptureGroupPhoto}
+                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 text-xs font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95"
+                title="모바일 화면 확대와 무관하게 전체 방의 모든 참가자를 한 장의 기념사진으로 저장합니다"
+              >
+                <Camera className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">기념사진</span>
+                <span className="hidden sm:inline">기념사진 찍기</span>
+              </button>
             )}
             <button
               onClick={() => setShowLeaderboardModal(true)}
@@ -4691,15 +4890,21 @@ export default function App() {
             </div>
           </div>
 
-          {/* 캔버스 래퍼 (모바일에서는 세로로 넉넉하게 58dvh 확보 + PC는 3:2 비율) */}
-          <div className="relative w-full max-w-[1100px] h-[58dvh] min-h-[380px] sm:h-auto sm:aspect-[3/2] rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-900/50 bg-stone-900">
+          {/* 캔버스 래퍼 (세로 모바일은 58dvh 확보, 가로/데스크톱은 화면 높이에 맞춰 3:2 전체 맵이 한눈에 들어오도록 제한) */}
+          <div className="relative w-full max-w-[1100px] sm:max-w-[min(1100px,max(360px,calc((100dvh_-_88px)*1.5)))] landscape:max-w-[min(1100px,max(360px,calc((100dvh_-_88px)*1.5)))] mx-auto h-[58dvh] min-h-[240px] sm:h-auto sm:min-h-0 sm:aspect-[3/2] landscape:h-auto landscape:min-h-0 landscape:aspect-[3/2] rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-900/50 bg-stone-900">
             <canvas
               ref={canvasRef}
               width={MAP_WIDTH}
               height={MAP_HEIGHT}
               onPointerDown={handleCanvasPointerDown}
-              className="w-full h-full block cursor-pointer touch-manipulation"
+              onPointerMove={handleCanvasPointerMove}
+              onPointerUp={handleCanvasPointerUp}
+              onPointerCancel={handleCanvasPointerUp}
+              className="w-full h-full block cursor-pointer touch-none select-none"
             />
+            {photoFlash && (
+              <div className="absolute inset-0 bg-white/85 pointer-events-none z-30 transition-opacity duration-200" />
+            )}
 
             {/* 우상단 참가자 수 캡슐 (로비에서만 표시 — 퀴즈방에서는 질문 텍스트를 가리지 않도록 숨김) */}
             {currentViewRoom === 'lobby' && (
@@ -4833,6 +5038,15 @@ export default function App() {
                       {emo}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={handleCaptureGroupPhoto}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 text-xs font-extrabold flex items-center gap-1 whitespace-nowrap active:scale-95 transition"
+                    title="전체 화면 단체 기념사진 찍기"
+                  >
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    <span>기념사진</span>
+                  </button>
                 </div>
               </div>
 
@@ -5732,6 +5946,78 @@ export default function App() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ==========================================
+          MODAL 3: 전체 화면 단체 기념사진 미리보기 및 저장 (iOS & Android 대응)
+      ========================================== */}
+      {photoModal && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 z-50">
+          <div className="bg-stone-900 border-2 border-emerald-400/50 rounded-3xl max-w-3xl w-full p-4 sm:p-6 space-y-4 max-h-[92vh] flex flex-col shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-stone-800 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Camera className="w-5 h-5 text-emerald-400 shrink-0" />
+                <h2 className="text-base sm:text-lg font-extrabold text-amber-200 truncate">
+                  📸 한우리 20기 송년회 기념사진 ({photoModal.playerCount}명)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closePhotoModal}
+                className="text-stone-400 hover:text-white text-sm font-bold shrink-0"
+              >
+                닫기 ✕
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-3">
+              <div className="rounded-2xl overflow-hidden border border-stone-700 bg-stone-950 shadow-inner">
+                <img
+                  src={photoModal.dataUrl}
+                  alt="삼성 한우리 합창단 20기 송년회 단체 기념사진"
+                  style={{ WebkitTouchCallout: 'default' }}
+                  className="w-full h-auto block"
+                />
+              </div>
+
+              <p className="text-[11px] sm:text-xs text-stone-300 bg-stone-950/90 border border-stone-800 rounded-xl px-3 py-2 leading-relaxed">
+                📱 <b className="text-amber-300">아이폰:</b> 아래 <b>[아이폰 사진 앱에 저장 (공유)]</b>를 누른 뒤 <b>'이미지 저장'</b>을 선택하거나, 위 사진을 <b>손가락으로 꾹 눌러 '사진 앱에 저장'</b>을 선택하세요.<br />
+                🤖 <b className="text-emerald-300">안드로이드 · PC:</b> <b>[사진 다운로드]</b>를 누르면 갤러리/다운로드 폴더에 바로 저장됩니다.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              {photoModal.canShareFiles && (
+                <button
+                  type="button"
+                  onClick={handleShareSavePhoto}
+                  className="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 text-stone-950 font-extrabold text-xs sm:text-sm shadow-lg hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <Share2 className="w-4 h-4 shrink-0" />
+                  <span>아이폰 사진 앱에 저장 (공유)</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleDownloadPhoto}
+                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shadow-lg hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  photoModal.canShareFiles
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    : 'bg-gradient-to-r from-emerald-400 to-teal-500 text-stone-950'
+                }`}
+              >
+                <Download className="w-4 h-4 shrink-0" />
+                <span>사진 다운로드</span>
+              </button>
+              <button
+                type="button"
+                onClick={closePhotoModal}
+                className="px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 text-xs sm:text-sm font-bold whitespace-nowrap"
+              >
+                닫기
+              </button>
             </div>
           </div>
         </div>
