@@ -346,7 +346,7 @@ const INITIAL_QUIZZES = [
     title: '음악 Q18. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: "뮤지컬 〈맘마미아!〉 – 'Mamma Mia'",
-    optionB: "뮤지컬 〈맘마미아!〉 – '허니허니 (Honey, Honey)'",
+    optionB: "뮤지컬 〈맘마미아!〉 – 'Honey, Honey'",
     answer: 'A',
     melodyId: 'christmas',
     duration: 5
