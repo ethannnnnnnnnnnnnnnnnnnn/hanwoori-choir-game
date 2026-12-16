@@ -152,24 +152,22 @@ const PORTALS = {
 
 // 확정된 음악 퀴즈 10문항 & 합창단/트렌드 맞춤형 퀴즈 데이터
 const INITIAL_QUIZZES = [
-  // [사전문제] 워밍업 음악 퀴즈 (room: 'music', 점수 미반영 & 탈락 시 자동 부활)
+  // [파트 1] 헷갈리는 레전드 음악 퀴즈 20선 (room: 'music')
   {
-    id: 'm0',
+    id: 'm1',
     room: 'music',
-    isWarmup: true,
-    title: '사전문제. 다음 노래를 듣고 제목을 맞춰주세요.',
-    desc: '본격적인 게임 시작 전 워밍업 사전문제입니다! 노래를 듣고 A 또는 B 구역으로 이동해 보세요!',
+    title: '음악 Q1. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '최예나 - 캐치캐치',
     optionB: "아일릿 - it's me",
     answer: 'A',
     melodyId: 'good_day',
     duration: 5
   },
-  // [파트 1] 헷갈리는 레전드 음악 퀴즈 (room: 'music')
   {
-    id: 'm1',
+    id: 'm2',
     room: 'music',
-    title: '음악 Q1. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q2. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '하츠투하츠(Hearts2Hearts) - The Chase',
     optionB: '하츠투하츠(Hearts2Hearts) - RUDE!',
@@ -178,23 +176,12 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm2',
-    room: 'music',
-    title: '음악 Q2. 다음 노래를 듣고 제목을 맞춰주세요.',
-    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: "아일릿(ILLIT) - 체포하겠어 (You're Under Arrest)",
-    optionB: '키키(KiiiKiii) - 404 (New Era)',
-    answer: 'A',
-    melodyId: 'good_day',
-    duration: 5
-  },
-  {
     id: 'm3',
     room: 'music',
     title: '음악 Q3. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '드보르자크 – 〈신세계 교향곡〉 4악장',
-    optionB: '바그너 – 〈발퀴레의 기행〉',
+    optionA: "아일릿(ILLIT) - 체포하겠어 (You're Under Arrest)",
+    optionB: '키키(KiiiKiii) - 404 (New Era)',
     answer: 'A',
     melodyId: 'good_day',
     duration: 5
@@ -204,6 +191,17 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q4. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
+    optionA: '드보르자크 – 〈신세계 교향곡〉 4악장',
+    optionB: '바그너 – 〈발퀴레의 기행〉',
+    answer: 'A',
+    melodyId: 'good_day',
+    duration: 5
+  },
+  {
+    id: 'm5',
+    room: 'music',
+    title: '음악 Q5. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '쿨(COOL) - 해변의 여인',
     optionB: '쿨(COOL) - 애상',
     answer: 'A',
@@ -211,9 +209,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm5',
+    id: 'm6',
     room: 'music',
-    title: '음악 Q5. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q6. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '터보 - Love Is... (3+3=0)',
     optionB: '터보 - 나 어릴 적 꿈',
@@ -222,23 +220,12 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm6',
-    room: 'music',
-    title: '음악 Q6. 다음 노래를 듣고 제목을 맞춰주세요.',
-    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '아이브(IVE) - REBEL HEART',
-    optionB: '아이브(IVE) - BANG BANG',
-    answer: 'A',
-    melodyId: 'good_day',
-    duration: 5
-  },
-  {
     id: 'm7',
     room: 'music',
     title: '음악 Q7. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '아이유 - 좋은 날 (Good Day)',
-    optionB: '아이유 - 너랑 나 (You & I)',
+    optionA: '아이브(IVE) - REBEL HEART',
+    optionB: '아이브(IVE) - BANG BANG',
     answer: 'A',
     melodyId: 'good_day',
     duration: 5
@@ -248,10 +235,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q8. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '버즈 - 가시',
-    optionB: '버즈 - 겁쟁이',
+    optionA: '아이유 - 좋은 날 (Good Day)',
+    optionB: '아이유 - 너랑 나 (You & I)',
     answer: 'A',
-    melodyId: 'butterfly',
+    melodyId: 'good_day',
     duration: 5
   },
   {
@@ -259,10 +246,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q9. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: "쇼스타코비치 – 〈재즈 모음곡 2번〉 중 '왈츠 2번'",
-    optionB: '브람스 – 〈헝가리 무곡〉 5번',
+    optionA: '버즈 - 가시',
+    optionB: '버즈 - 겁쟁이',
     answer: 'A',
-    melodyId: 'christmas',
+    melodyId: 'butterfly',
     duration: 5
   },
   {
@@ -270,8 +257,8 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q10. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '체리필터 - 낭만고양이',
-    optionB: '체리필터 - 오리날다',
+    optionA: "쇼스타코비치 – 〈재즈 모음곡 2번〉 중 '왈츠 2번'",
+    optionB: '브람스 – 〈헝가리 무곡〉 5번',
     answer: 'A',
     melodyId: 'christmas',
     duration: 5
@@ -281,10 +268,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q11. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: 'SG워너비 - 라라라',
-    optionB: 'SG워너비 - 내 사람',
-    answer: 'B',
-    melodyId: 'butterfly',
+    optionA: '체리필터 - 낭만고양이',
+    optionB: '체리필터 - 오리날다',
+    answer: 'A',
+    melodyId: 'christmas',
     duration: 5
   },
   {
@@ -292,10 +279,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q12. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: "뮤지컬 〈시카고〉 – 'Roxie (록시)'",
-    optionB: "뮤지컬 〈시카고〉 – 'All That Jazz (올 댓 재즈)'",
-    answer: 'A',
-    melodyId: 'good_day',
+    optionA: 'SG워너비 - 라라라',
+    optionB: 'SG워너비 - 내 사람',
+    answer: 'B',
+    melodyId: 'butterfly',
     duration: 5
   },
   {
@@ -303,8 +290,8 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q13. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '다비치 - 8282',
-    optionB: '다비치 - 사랑과 전쟁',
+    optionA: "뮤지컬 〈시카고〉 – 'Roxie (록시)'",
+    optionB: "뮤지컬 〈시카고〉 – 'All That Jazz (올 댓 재즈)'",
     answer: 'A',
     melodyId: 'good_day',
     duration: 5
@@ -314,6 +301,17 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q14. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
+    optionA: '다비치 - 8282',
+    optionB: '다비치 - 사랑과 전쟁',
+    answer: 'A',
+    melodyId: 'good_day',
+    duration: 5
+  },
+  {
+    id: 'm15',
+    room: 'music',
+    title: '음악 Q15. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: "비제 – 〈카르멘〉 중 '투우사의 노래'",
     optionB: "베르디 – 〈라 트라비아타〉 중 '축배의 노래'",
     answer: 'A',
@@ -321,9 +319,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm15',
+    id: 'm16',
     room: 'music',
-    title: '음악 Q15. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q16. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '데이식스(DAY6) - 한 페이지가 될 수 있게',
     optionB: '데이식스(DAY6) - 예뻤어',
@@ -332,9 +330,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm16',
+    id: 'm17',
     room: 'music',
-    title: '음악 Q16. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q17. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '부활 - 네버엔딩 스토리',
     optionB: '이승철 - 인연',
@@ -343,9 +341,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm17',
+    id: 'm18',
     room: 'music',
-    title: '음악 Q17. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q18. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: "뮤지컬 〈맘마미아!〉 – 'Mamma Mia'",
     optionB: "뮤지컬 〈맘마미아!〉 – '허니허니 (Honey, Honey)'",
@@ -354,9 +352,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm18',
+    id: 'm19',
     room: 'music',
-    title: '음악 Q18. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q19. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: "비발디 – 〈사계〉 중 '봄' 3악장 (Allegro, 전원 무곡)",
     optionB: "비발디 – 〈사계〉 중 '가을' 3악장 (Allegro, 사냥)",
@@ -365,9 +363,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm19',
+    id: 'm20',
     room: 'music',
-    title: '음악 Q19. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q20. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: "카를 오르프 – 〈카르미나 부라나〉 중 'O Fortuna'",
     optionB: "베르디 – 〈레퀴엠〉 중 '진노의 날 (Dies Irae)'",
@@ -376,21 +374,23 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
 
-  // [파트 2] 합창단 상식 & 단원 & OX 퀴즈 (room: 'person')
+  // [사전문제] 워밍업 합창단 퀴즈 (room: 'person', 점수 미반영 & 탈락 시 자동 부활)
   {
-    id: 'p1',
+    id: 'p0',
     room: 'person',
-    title: '합창단 Q1. 악보에서 "점점 여리게(작게)" 부르라는 뜻의 이탈리아어 용어는?',
-    desc: '크레센도(점점 크게)의 반대말입니다! 순간적으로 헷갈리지 말고 정답 구역으로 뛰어가세요!',
+    isWarmup: true,
+    title: '사전문제. 악보에서 "점점 여리게(작게)" 부르라는 뜻의 이탈리아어 용어는?',
+    desc: '본격적인 게임 시작 전 워밍업 사전문제입니다! 크레센도(점점 크게)의 반대말을 골라 A 또는 B 구역으로 이동해 보세요!',
     optionA: '디크레센도 (Decrescendo)',
     optionB: '안단테 (Andante)',
     answer: 'A',
     duration: 5
   },
+  // [파트 2] 합창단 상식 & 단원 & OX 퀴즈 (room: 'person')
   {
-    id: 'p2',
+    id: 'p1',
     room: 'person',
-    title: '합창단 Q2. 여성 최고 음역대인 "소프라노(Soprano)"의 이탈리아어 어원 뜻은?',
+    title: '합창단 Q1. 여성 최고 음역대인 "소프라노(Soprano)"의 이탈리아어 어원 뜻은?',
     desc: '합창단원이라면 솔깃할 성악 상식! 과연 소프라노의 원래 어원은 무엇일까요?',
     optionA: '"가장 높은 / 위쪽의" 라는 뜻',
     optionB: '"맑게 울리는 종소리" 라는 뜻',
@@ -398,9 +398,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p3',
+    id: 'p2',
     room: 'person',
-    title: '합창단 Q3. 우리 합창단 "김다솔" 단원의 이름에 담긴 진짜 뜻은 무엇일까요?',
+    title: '합창단 Q2. 우리 합창단 "김다솔" 단원의 이름에 담긴 진짜 뜻은 무엇일까요?',
     desc: '🔥 힌트: 지금 경기장 안에서 움직이는 [김다솔] 단원을 찾아 쫄쫄 따라가 보세요! (낚시 주의!)',
     optionA: '순우리말: 다보록하게 가지가 많이 퍼진 어린 소나무',
     optionB: '한자 이름: 많을 다(多) + 거느릴 솔(率)',
@@ -408,9 +408,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p4',
+    id: 'p3',
     room: 'person',
-    title: '합창단 Q4. 표준 피아노 건반의 총 개수는 몇 개일까요?',
+    title: '합창단 Q3. 표준 피아노 건반의 총 개수는 몇 개일까요?',
     desc: '흰 건반과 검은 건반을 모두 합친 표준 그랜드 피아노의 총 건반 수! A 또는 B 구역으로 이동하세요!',
     optionA: '88개',
     optionB: '76개',
@@ -418,9 +418,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p5',
+    id: 'p4',
     room: 'person',
-    title: '합창단 Q5. "최예진"은 고수(향신료)를 좋아한다.',
+    title: '합창단 Q4. "최예진"은 고수(향신료)를 좋아한다.',
     desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
@@ -428,9 +428,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p6',
+    id: 'p5',
     room: 'person',
-    title: '합창단 Q6. 지금 들려주는 음의 계이름은 무엇일까요??',
+    title: '합창단 Q5. 지금 들려주는 음의 계이름은 무엇일까요??',
     desc: '절대음감 & 상대음감 총동원! 들리는 음을 잘 듣고 A 또는 B 구역으로 이동하세요!',
     optionA: '파(Fa)',
     optionB: '시(Si)',
@@ -438,9 +438,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p7',
+    id: 'p6',
     room: 'person',
-    title: '합창단 Q7. "이현주"의 발 사이즈는 235mm이다.',
+    title: '합창단 Q6. "이현주"의 발 사이즈는 235mm이다.',
     desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
@@ -448,9 +448,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'p8',
+    id: 'p7',
     room: 'person',
-    title: "합창단 Q8. '애국가'의 작곡가로 알려진 인물은 누구일까요?",
+    title: "합창단 Q7. '애국가'의 작곡가로 알려진 인물은 누구일까요?",
     desc: '음악 상식 퀴즈! 정답이라고 생각하는 인물의 구역으로 이동하세요!',
     optionA: '안익태',
     optionB: '홍난파',
@@ -458,10 +458,20 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
+    id: 'p8',
+    room: 'person',
+    title: '합창단 Q8. 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
+    desc: 'OX 퀴즈! 직접 해봐도 좋아요! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
+    optionA: 'O',
+    optionB: 'X',
+    answer: 'A',
+    duration: 5
+  },
+  {
     id: 'p9',
     room: 'person',
-    title: '합창단 Q9. 코를 막고 콧노래(허밍)를 부르는 것은 신체 구조상 불가능하다.',
-    desc: 'OX 퀴즈! 직접 해봐도 좋아요! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
+    title: '합창단 Q9. "고태율"의 몸무게는 세 자리이다.',
+    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
     answer: 'A',
@@ -470,17 +480,7 @@ const INITIAL_QUIZZES = [
   {
     id: 'p10',
     room: 'person',
-    title: '합창단 Q10. "고태율"의 몸무게는 세 자리이다.',
-    desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
-    optionA: 'O',
-    optionB: 'X',
-    answer: 'A',
-    duration: 5
-  },
-  {
-    id: 'p11',
-    room: 'person',
-    title: "합창단 Q11. 낙타의 등에 볼록하게 솟아 있는 '혹' 속에는 사막을 견디기 위한 물이 가득 차 있다.",
+    title: "합창단 Q10. 낙타의 등에 볼록하게 솟아 있는 '혹' 속에는 사막을 견디기 위한 물이 가득 차 있다.",
     desc: 'OX 퀴즈! 맞으면 A(O), 틀리면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
@@ -3393,7 +3393,7 @@ export default function App() {
     const token = ++revealTokenRef.current;
 
     const ans = currentQuiz?.answer || 'A';
-    const isWarmup = Boolean(currentQuiz?.isWarmup || currentQuiz?.id === 'm0');
+    const isWarmup = Boolean(currentQuiz?.isWarmup);
     soundFX.playTrapdoorDrop();
 
     broadcastState((prev) => ({
@@ -5549,7 +5549,7 @@ export default function App() {
 
               {currentQuiz?.isWarmup && (
                 <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[11px] font-semibold">
-                  ⚠️ 사전연습 문제(M0): 점수가 오르지 않으며, 탈락해도 유령이 되지 않고 2.6초 후 자동 부활합니다. (유령 탈락은 Q1~ 본 문제에서 적용!)
+                  ⚠️ 사전연습 문제: 점수가 오르지 않으며, 탈락해도 유령이 되지 않고 2.6초 후 자동 부활합니다. (유령 탈락은 Q1~ 본 문제에서 적용!)
                 </div>
               )}
 
