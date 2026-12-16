@@ -13,7 +13,7 @@ import {
   getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged
 } from 'firebase/auth';
 import {
-  getDatabase, ref, set, update, remove, onValue, onDisconnect, onChildAdded, onChildChanged, onChildRemoved
+  getDatabase, ref, get, set, update, remove, onValue, onDisconnect, onChildAdded, onChildChanged, onChildRemoved
 } from 'firebase/database';
 
 // ==========================================
@@ -2224,6 +2224,9 @@ export default function App() {
   const enteringPortalRef = useRef(false);
   const lastLocalRoomChangeRef = useRef({ prevId: null, newId: null, until: 0 });
   const sessionIdRef = useRef('s_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36));
+  const ownSessionWrittenRef = useRef(false);
+  const sessionKickingRef = useRef(false);
+  const resetLocalSessionRef = useRef(null);
   const remotePlayersMapRef = useRef(new Map());
   const lastSentMoveRef = useRef({ key: '', time: 0 });
   const justLoggedInUntilRef = useRef(0);
@@ -2343,6 +2346,16 @@ export default function App() {
           });
         } else if (type === 'SYNC_ALL_PLAYERS') {
           commitPlayers(payload);
+        } else if (type === 'CLAIM_PLAYER_SESSION') {
+          if (
+            hasJoinedRef.current &&
+            myIdRef.current &&
+            payload?.playerId === myIdRef.current &&
+            payload?.sessionId &&
+            payload.sessionId !== sessionIdRef.current
+          ) {
+            resetLocalSessionRef.current?.(myIdRef.current, '다른 창에서 같은 이름으로 로그인하여 현재 접속이 자동 종료되었습니다.');
+          }
         }
       };
       broadcastRef.current = bc;
@@ -2407,6 +2420,9 @@ export default function App() {
   // 주의: 이동/정지/하트비트 동기화 시에는 서버 판정 필드(room, status, score 등)를 덮어쓰지 않아 탈락/유령/방 상태가 보존됨
   const syncPlayerToFirestore = useCallback((playerData, force = false, includeServerFields = false) => {
     if (!db || !user || !playerData) return;
+    if (!playerData.isBot && (sessionKickingRef.current || !hasJoinedRef.current || playerData.id !== myIdRef.current)) {
+      return;
+    }
     const now = performance.now();
     if (!force && now - lastPlayerSyncTimeRef.current < 115) {
       return;
@@ -2641,14 +2657,81 @@ export default function App() {
     };
   }, [user, rebuildPlayersFromRemoteMap]);
 
+  // 단일 세션 정리 공통 헬퍼 (중복 로그인 튕김 시에는 새 로그인의 RTDB 캐릭터/세션을 지우지 않도록 분리)
+  const resetLocalSessionToLogin = useCallback(({ alertMessage = '', clearRemotePlayer = false, targetId } = {}) => {
+    const curId = targetId ?? myIdRef.current;
+    const curSessionId = sessionIdRef.current;
+
+    if (db && user && curId) {
+      if (curSessionId) {
+        remove(ref(db, `hanwoori_party_presence/${curId}/${curSessionId}`)).catch(() => {});
+      }
+      if (clearRemotePlayer) {
+        remove(ref(db, `hanwoori_party_players/${curId}`)).catch(() => {});
+        const activeSessionRef = ref(db, `hanwoori_party/activeSessions/${curId}`);
+        get(activeSessionRef)
+          .then((snap) => {
+            if (snap.val()?.sessionId === curSessionId) {
+              remove(activeSessionRef).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    try {
+      localStorage.removeItem('hanwoori_user_profile');
+    } catch (e) {}
+
+    hasJoinedRef.current = false;
+    myIdRef.current = '';
+    myNicknameRef.current = '';
+    viewModeRef.current = 'player';
+    ownSessionWrittenRef.current = false;
+    lastSentMoveRef.current = { key: '', time: 0 };
+
+    setHasJoined(false);
+    setIsAdminSession(false);
+    setMyId('');
+    setMyNickname('');
+    setMyPhoneLast4('');
+    setUserNameInput('');
+    setPhoneLast4Input('');
+    setViewMode('player');
+
+    if (clearRemotePlayer && curId) {
+      remotePlayersMapRef.current.delete(curId);
+      commitPlayers((prev) => prev.filter((p) => p.id !== curId));
+    }
+
+    if (alertMessage) {
+      alert(alertMessage);
+    }
+  }, [user, commitPlayers]);
+
+  const kickAsDuplicateSession = useCallback((targetId, msg = '다른 기기(또는 새 창)에서 같은 이름으로 로그인하여 현재 접속이 자동 종료되었습니다.') => {
+    if (sessionKickingRef.current) return;
+    sessionKickingRef.current = true;
+    resetLocalSessionToLogin({
+      alertMessage: msg,
+      clearRemotePlayer: false,
+      targetId
+    });
+  }, [resetLocalSessionToLogin]);
+
+  useEffect(() => {
+    resetLocalSessionRef.current = kickAsDuplicateSession;
+  }, [kickAsDuplicateSession]);
+
   // WebSocket 연결/재연결 감지(.info/connected) + 다중 탭 안전한 sessionId 기반 접속 상태 등록 (캐릭터 노드 삭제 안 함!)
   useEffect(() => {
     if (!db || !user || !hasJoined || !myId) return;
+    const activeSessionId = sessionIdRef.current;
     const connectedRef = ref(db, '.info/connected');
-    const myPresenceSessionRef = ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`);
+    const myPresenceSessionRef = ref(db, `hanwoori_party_presence/${myId}/${activeSessionId}`);
 
     const unsub = onValue(connectedRef, (snap) => {
-      if (snap.val() === true) {
+      if (snap.val() === true && hasJoinedRef.current && !sessionKickingRef.current && sessionIdRef.current === activeSessionId) {
         onDisconnect(myPresenceSessionRef).remove().catch(() => {});
         set(myPresenceSessionRef, true).catch(() => {});
         const me = playersRef.current.find((p) => p.id === myId);
@@ -2672,6 +2755,24 @@ export default function App() {
     };
   }, [user, hasJoined, myId, syncPlayerToFirestore]);
 
+  // 동일 단원 중복 로그인 감지 -> 새 기기/창에서 로그인하면 기존 로그인 세션은 즉시 로그아웃 처리
+  useEffect(() => {
+    if (!db || !user || !hasJoined || !myId) return;
+    const activeSessionRef = ref(db, `hanwoori_party/activeSessions/${myId}`);
+    const unsub = onValue(activeSessionRef, (snap) => {
+      const data = snap.val();
+      if (!data || !data.sessionId) return;
+      if (data.sessionId === sessionIdRef.current) {
+        ownSessionWrittenRef.current = true;
+        return;
+      }
+      // 로그인 직후 RTDB 로컬 캐시가 직전 세션을 먼저 내보내는 경우 오작동 방지를 위해 내 세션 쓰기 확인 후에만 튕김 처리
+      if (!ownSessionWrittenRef.current) return;
+      kickAsDuplicateSession(myId);
+    });
+    return () => unsub();
+  }, [user, hasJoined, myId, kickAsDuplicateSession]);
+
   // 관리자 강제 로그아웃(퇴장) 실시간 수신 -> 강제 퇴장당하면 즉시 로그인 화면으로 전환
   useEffect(() => {
     if (!db || !user || !hasJoined || !myId) return;
@@ -2680,30 +2781,18 @@ export default function App() {
       const kickedAt = snap.val();
       if (!kickedAt) return;
       if (Date.now() < justLoggedInUntilRef.current) return;
+      if (sessionKickingRef.current) return;
+      sessionKickingRef.current = true;
 
       remove(kickRef).catch(() => {});
-      remove(ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`)).catch(() => {});
-      remove(ref(db, `hanwoori_party_players/${myId}`)).catch(() => {});
-      try {
-        localStorage.removeItem('hanwoori_user_profile');
-      } catch (e) {}
-      setHasJoined(false);
-      setIsAdminSession(false);
-      setMyNickname('');
-      setMyPhoneLast4('');
-      setUserNameInput('');
-      setPhoneLast4Input('');
-      setViewMode('player');
-      hasJoinedRef.current = false;
-      myNicknameRef.current = '';
-      viewModeRef.current = 'player';
-      lastSentMoveRef.current = { key: '', time: 0 };
-      remotePlayersMapRef.current.delete(myId);
-      commitPlayers((prev) => prev.filter((p) => p.id !== myId));
-      alert('사회자에 의해 로그아웃되었습니다. 필요 시 다시 로그인해주세요.');
+      resetLocalSessionToLogin({
+        alertMessage: '사회자에 의해 로그아웃되었습니다. 필요 시 다시 로그인해주세요.',
+        clearRemotePlayer: true,
+        targetId: myId
+      });
     });
     return () => unsub();
-  }, [user, hasJoined, myId]);
+  }, [user, hasJoined, myId, resetLocalSessionToLogin]);
 
   // 관리자 화면에서만 실시간 접속 여부(🟢 접속중 / ⚪ 미접속) 표시를 위해 경량 presence 구독
   useEffect(() => {
@@ -2733,12 +2822,26 @@ export default function App() {
     };
     const interval = setInterval(sendHeartbeat, 30000);
     const onVisChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && hasJoinedRef.current && !sessionKickingRef.current) {
         const me = playersRef.current.find((p) => p.id === myId);
         if (me && db && user) {
-          const myPresenceSessionRef = ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`);
-          onDisconnect(myPresenceSessionRef).remove().catch(() => {});
-          set(myPresenceSessionRef, true).catch(() => {});
+          const activeSessionId = sessionIdRef.current;
+          get(ref(db, `hanwoori_party/activeSessions/${myId}`))
+            .then((snap) => {
+              const curOwner = snap.val()?.sessionId;
+              if (curOwner && curOwner !== activeSessionId) {
+                kickAsDuplicateSession(myId);
+                return;
+              }
+              if (hasJoinedRef.current && !sessionKickingRef.current && sessionIdRef.current === activeSessionId) {
+                const myPresenceSessionRef = ref(db, `hanwoori_party_presence/${myId}/${activeSessionId}`);
+                onDisconnect(myPresenceSessionRef).remove().catch(() => {});
+                set(myPresenceSessionRef, true).catch(() => {});
+                sendHeartbeat();
+              }
+            })
+            .catch(() => {});
+          return;
         }
         sendHeartbeat();
       }
@@ -2748,7 +2851,7 @@ export default function App() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [hasJoined, myId, myNickname, user, syncPlayerToFirestore]);
+  }, [hasJoined, myId, myNickname, user, syncPlayerToFirestore, kickAsDuplicateSession]);
 
   // ==========================================
   // 6. COLLISION DETECTION & MOVEMENT ENGINE
@@ -2856,9 +2959,34 @@ export default function App() {
     const finalPhone = cleanPhone || member.phone || '0000';
     const playerId = `u_${finalPhone}_${member.name}`;
 
+    const nextSessionId = 's_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+    sessionIdRef.current = nextSessionId;
+    sessionKickingRef.current = false;
+    ownSessionWrittenRef.current = false;
+
     justLoggedInUntilRef.current = Date.now() + 3000;
     if (db && user) {
       remove(ref(db, `hanwoori_party/kicks/${playerId}`)).catch(() => {});
+      set(ref(db, `hanwoori_party/activeSessions/${playerId}`), {
+        sessionId: nextSessionId,
+        loggedInAt: Date.now()
+      })
+        .then(() => {
+          if (sessionIdRef.current === nextSessionId) {
+            ownSessionWrittenRef.current = true;
+          }
+        })
+        .catch(() => {});
+      // 기존에 남아 있던 다른 탭/기기의 presence 키를 새 세션 하나로 정리
+      set(ref(db, `hanwoori_party_presence/${playerId}`), {
+        [nextSessionId]: true
+      }).catch(() => {});
+    }
+    if (broadcastRef.current) {
+      broadcastRef.current.postMessage({
+        type: 'CLAIM_PLAYER_SESSION',
+        payload: { playerId, sessionId: nextSessionId }
+      });
     }
     // Ref를 동기적으로 먼저 갱신해 RTDB 즉시 콜백(onChildAdded/Changed)이 내 캐릭터를 타인으로 오인하지 않도록 보장
     myIdRef.current = playerId;
@@ -3006,28 +3134,8 @@ export default function App() {
         ? '관리자 모드에서 로그아웃하고 로그인 화면으로 돌아가시겠습니까?'
         : '다른 사람으로 다시 로그인하시겠습니까?';
     if (window.confirm(confirmMsg)) {
-      if (db && user && myId) {
-        remove(ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`)).catch(() => {});
-        remove(ref(db, `hanwoori_party_players/${myId}`)).catch(() => {});
-      }
-      try {
-        localStorage.removeItem('hanwoori_user_profile');
-      } catch (e) {}
-      setHasJoined(false);
-      setIsAdminSession(false);
-      setMyNickname('');
-      setMyPhoneLast4('');
-      setUserNameInput('');
-      setPhoneLast4Input('');
-      setViewMode('player');
-      hasJoinedRef.current = false;
-      myNicknameRef.current = '';
-      viewModeRef.current = 'player';
-      lastSentMoveRef.current = { key: '', time: 0 };
-      if (myId) {
-        remotePlayersMapRef.current.delete(myId);
-        commitPlayers((prev) => prev.filter((p) => p.id !== myId));
-      }
+      sessionKickingRef.current = false;
+      resetLocalSessionToLogin({ clearRemotePlayer: true });
     }
   };
 
@@ -4263,6 +4371,7 @@ export default function App() {
         update(ref(db, 'hanwoori_party_players'), deleteBatch).catch(() => {});
       }
       remove(ref(db, `hanwoori_party_presence/${targetPlayerId}`)).catch(() => {});
+      remove(ref(db, `hanwoori_party/activeSessions/${targetPlayerId}`)).catch(() => {});
       if (!targetObj?.isBot) {
         set(ref(db, `hanwoori_party/kicks/${targetPlayerId}`), Date.now()).catch(() => {});
       }
