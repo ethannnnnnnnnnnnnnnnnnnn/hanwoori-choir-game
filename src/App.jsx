@@ -147,7 +147,7 @@ const LOBBY_OBSTACLES = [
 // 퀴즈방 출입문 포털 영역
 const PORTALS = {
   music: { id: 'music', name: '🎵 음악 퀴즈방', sub: '헷갈리는 명곡 10선!', x: 120, y: 215, w: 175, h: 145, entryX: 205, entryY: 335, color: '#ff8da1' },
-  person: { id: 'person', name: '💡 합창단·트렌드 퀴즈방', sub: '누구/무엇일까요?', x: 905, y: 215, w: 175, h: 145, entryX: 990, entryY: 335, color: '#6ec6ff' },
+  person: { id: 'person', name: '💡 상식·인물 퀴즈방', sub: '누구/무엇일까요?', x: 905, y: 215, w: 175, h: 145, entryX: 990, entryY: 335, color: '#6ec6ff' },
 };
 
 // 확정된 음악 퀴즈 10문항 & 합창단/트렌드 맞춤형 퀴즈 데이터
@@ -1084,14 +1084,14 @@ function drawMusicRoomBackground(ctx, time, gameState) {
     time
   });
 
-  // 10) 오른쪽 인물 퀴즈방 아치형 포털 (파스텔 블루)
+  // 10) 오른쪽 상식·인물 퀴즈방 아치형 포털 (파스텔 블루)
   drawPortalArch(ctx, {
     x: 902,
     y: 145,
     w: 180,
     h: 205,
-    title: '👤 인물 퀴즈방',
-    subtitle: '누구일까요?',
+    title: '💡 상식·인물 퀴즈방',
+    subtitle: '누구/무엇일까요?',
     isPink: false,
     isOpen: gameState.openRoom === 'person',
     time
@@ -1285,9 +1285,9 @@ function drawPortalArch(ctx, { x, y, w, h, title, subtitle, isPink, isOpen, time
   ctx.textAlign = 'center';
   ctx.fillStyle = isPink ? '#6e2b3a' : '#1b3f60';
   ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
-  ctx.fillText(title, x + w / 2, y + 40);
+  ctx.fillText(title, x + w / 2, y + 40, w - 18);
   ctx.font = '12px "Noto Sans KR", sans-serif';
-  ctx.fillText(subtitle, x + w / 2, y + 60);
+  ctx.fillText(subtitle, x + w / 2, y + 60, w - 18);
 
   // 개방/잠금 배지 표시
   ctx.fillStyle = isOpen ? '#10b981' : 'rgba(30,41,59,0.75)';
@@ -1706,7 +1706,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
   ctx.fillStyle = isMusic ? '#ff9ebb' : '#85d1ff';
   ctx.font = 'bold 20px "Noto Sans KR", sans-serif';
   ctx.fillText(
-    isMusic ? '🎵 한우리 20기 음악 퀴즈방 (A / B 서바이벌)' : '👤 한우리 20기 인물 퀴즈방 (A / B 서바이벌)',
+    isMusic ? '🎵 한우리 20기 음악 퀴즈방 (A / B 서바이벌)' : '💡 한우리 20기 상식·인물 퀴즈방 (A / B 서바이벌)',
     MAP_WIDTH / 2,
     52
   );
@@ -4672,7 +4672,7 @@ export default function App() {
           ? '한우리 20기 음악실'
           : currentViewRoom === 'music'
           ? '음악 퀴즈방'
-          : '인물 퀴즈방';
+          : '상식·인물 퀴즈방';
       const now = new Date();
       const pad2 = (n) => String(n).padStart(2, '0');
       const dateText = `${now.getFullYear()}.${pad2(now.getMonth() + 1)}.${pad2(now.getDate())}`;
@@ -4960,7 +4960,7 @@ export default function App() {
                   ? '🎹 한우리 20기 음악실'
                   : currentViewRoom === 'music'
                   ? '🎵 음악 퀴즈방'
-                  : '👤 인물 퀴즈방'}
+                  : '💡 상식·인물 퀴즈방'}
               </span>
 
               {viewMode === 'admin' && (
@@ -4968,7 +4968,7 @@ export default function App() {
                   {[
                     { key: 'lobby', label: '🎹 로비' },
                     { key: 'music', label: '🎵 음악방' },
-                    { key: 'person', label: '👤 인물방' }
+                    { key: 'person', label: '💡 상식·인물방' }
                   ].map((tab) => (
                     <button
                       key={tab.key}
@@ -5010,11 +5010,11 @@ export default function App() {
                         onClick={() => handlePlayerEnterRoom('person')}
                         className="px-2.5 py-1 rounded-lg bg-sky-400 hover:bg-sky-300 text-stone-950 font-bold animate-pulse flex items-center gap-1 whitespace-nowrap"
                       >
-                        <DoorOpen className="w-3.5 h-3.5" /> 인물 퀴즈방 입장
+                        <DoorOpen className="w-3.5 h-3.5" /> 상식·인물 퀴즈방 입장
                       </button>
                     ) : (
                       <span className="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold whitespace-nowrap">
-                        👤 인물 퀴즈방 개방중
+                        💡 상식·인물 퀴즈방 개방중
                       </span>
                     )
                   )}
@@ -5213,7 +5213,7 @@ export default function App() {
                         onClick={() => handleWalkToPortal('person')}
                         className="flex-1 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-bold"
                       >
-                        👤 인물 퀴즈방 문 앞 이동
+                        💡 상식·인물 퀴즈방 문 앞 이동
                       </button>
                     </>
                   ) : (
@@ -5379,7 +5379,7 @@ export default function App() {
                     className="rounded accent-sky-400"
                   />
                   <span>
-                    스크린 연동 (송출:{gameState.activeRoom === 'music' ? '음악방' : gameState.activeRoom === 'person' ? '인물방' : '로비'})
+                    스크린 연동 (송출:{gameState.activeRoom === 'music' ? '음악방' : gameState.activeRoom === 'person' ? '상식·인물방' : '로비'})
                   </span>
                 </label>
               </div>
@@ -5415,7 +5415,7 @@ export default function App() {
                       : 'bg-stone-900 text-stone-300 border-stone-700 hover:bg-stone-800'
                   }`}
                 >
-                  👤 인물방 화면
+                  💡 상식·인물방
                 </button>
               </div>
 
@@ -5442,7 +5442,7 @@ export default function App() {
                         : 'bg-stone-900 text-stone-300 border-stone-700'
                     }`}
                   >
-                    👤 인물방 문 열기
+                    💡 상식·인물방 열기
                   </button>
                   <button
                     onClick={() => broadcastState({ openRoom: 'none' })}
@@ -5472,7 +5472,7 @@ export default function App() {
                     onClick={() => handleEnterQuizRoom('person')}
                     className="py-1.5 px-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 border border-sky-500/30 text-sky-200 text-[10.5px] sm:text-[11px] tracking-tight font-bold whitespace-nowrap"
                   >
-                    전체 인물방 이동
+                    전체 상식·인물방
                   </button>
                   <button
                     onClick={handleReturnToLobby}
@@ -5530,7 +5530,7 @@ export default function App() {
                 >
                   {quizzes.map((q) => (
                     <option key={q.id} value={q.id}>
-                      [{q.room === 'music' ? '음악' : '인물'}{q.isWarmup ? '·연습' : ''}] {q.room === 'music' ? `${q.id.toUpperCase()} (${q.optionA} vs ${q.optionB})` : q.title} (정답:{q.answer})
+                      [{q.room === 'music' ? '음악' : '상식·인물'}{q.isWarmup ? '·연습' : ''}] {q.room === 'music' ? `${q.id.toUpperCase()} (${q.optionA} vs ${q.optionB})` : q.title} (정답:{q.answer})
                     </option>
                   ))}
                 </select>
@@ -5745,7 +5745,7 @@ export default function App() {
                           {p.status === 'spectator' ? `👻 ${p.nickname}` : p.nickname}
                         </span>
                         <span className="text-[10px] px-1 py-0.5 rounded bg-stone-800 text-stone-300 shrink-0">
-                          {p.room === 'music' ? '음악방' : p.room === 'person' ? '인물방' : '로비'}
+                          {p.room === 'music' ? '음악방' : p.room === 'person' ? '상식·인물방' : '로비'}
                         </span>
                         <span className="text-[10px] text-stone-400 shrink-0">
                           ({p.selectedChoice ? `${p.selectedChoice}구역` : '미선택'})
@@ -5883,7 +5883,7 @@ export default function App() {
                   className="px-2 py-1.5 rounded-lg bg-stone-900 border border-stone-700 text-xs"
                 >
                   <option value="music">🎵 음악 퀴즈방</option>
-                  <option value="person">👤 인물 퀴즈방</option>
+                  <option value="person">💡 상식·인물 퀴즈방</option>
                 </select>
                 <select
                   value={newQuizForm.answer}
