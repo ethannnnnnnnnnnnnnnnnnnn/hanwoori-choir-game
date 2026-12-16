@@ -2306,9 +2306,18 @@ export default function App() {
       broadcastRef.current.postMessage({ type: 'SYNC_GAME_STATE', payload: updated });
     }
     if (db && user) {
-      const cleanState = Object.fromEntries(
-        Object.entries(updated).filter(([, v]) => v !== undefined)
-      );
+      const stripUndefined = (val) => {
+        if (Array.isArray(val)) return val.map(stripUndefined);
+        if (val && typeof val === 'object') {
+          return Object.fromEntries(
+            Object.entries(val)
+              .filter(([, v]) => v !== undefined)
+              .map(([k, v]) => [k, stripUndefined(v)])
+          );
+        }
+        return val;
+      };
+      const cleanState = stripUndefined(updated);
       update(ref(db, 'hanwoori_party/gameState'), cleanState).catch((err) =>
         console.warn('GameState save error:', err)
       );
@@ -4323,7 +4332,7 @@ export default function App() {
     const created = {
       ...newQuizForm,
       id: 'q_' + Date.now(),
-      melodyId: newQuizForm.room === 'music' ? 'good_day' : undefined
+      ...(newQuizForm.room === 'music' ? { melodyId: 'good_day' } : {})
     };
     broadcastState((prev) => ({
       ...prev,
@@ -5528,22 +5537,13 @@ export default function App() {
                   <label className="text-xs font-bold text-amber-300">
                     2. 휴대폰 뒷번호 (4자리)
                   </label>
-                  {userNameInput.includes('황동원') || userNameInput === '동원' ? (
-                    <span className="text-[11px] text-emerald-400 font-semibold">
-                      * 번호 없이 바로 입장 가능
-                    </span>
-                  ) : null}
                 </div>
                 <input
                   type="tel"
-                  required={!(userNameInput.includes('황동원') || userNameInput === '동원')}
+                  required
                   value={phoneLast4Input}
                   onChange={(e) => setPhoneLast4Input(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder={
-                    userNameInput.includes('황동원') || userNameInput === '동원'
-                      ? '황동원 단원은 비워두셔도 됩니다'
-                      : '본인 휴대폰 뒷번호 4자리 (예: 9908)'
-                  }
+                  placeholder="본인 휴대폰 뒷번호 4자리 (예: 9908)"
                   maxLength={4}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-stone-950 border border-stone-700 text-sm text-white tracking-widest placeholder-stone-500 focus:outline-none focus:border-amber-400"
                 />
