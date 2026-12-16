@@ -13,7 +13,7 @@ import {
   getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged
 } from 'firebase/auth';
 import {
-  getDatabase, ref, set, update, remove, onValue, onDisconnect
+  getDatabase, ref, set, update, remove, onValue, onDisconnect, onChildAdded, onChildChanged, onChildRemoved
 } from 'firebase/database';
 
 // ==========================================
@@ -1657,7 +1657,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
   // 좌측 A 구역 바닥 & 우측 B 구역 바닥 (오답 시 바닥이 열리는 Trapdoor 연출!)
   // ==========================================
   const isRevealed = gameState.quizPhase === 'revealed' || gameState.quizPhase === 'eliminating';
-  const correctAns = currentQuiz?.answer || 'A';
+  const correctAns = gameState.revealedAnswer || currentQuiz?.answer || 'A';
   const trapProgress = gameState.trapdoorOpen ? Math.min(1, gameState.trapdoorProgress || 1) : 0;
 
   // 1) 심연(Abyss) 어두운 구덩이 먼저 그리기
@@ -2088,15 +2088,15 @@ export default function App() {
   const [winnerOverlayDismissed, setWinnerOverlayDismissed] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
 
-  // 퀴즈 문제 목록 상태 (관리자 추가/수정 가능)
-  const [quizzes, setQuizzes] = useState(INITIAL_QUIZZES);
-
-  // 통합 서버 게임 상태 (Socket.IO / Firestore / BroadcastChannel 동기화)
+  // 통합 서버 게임 상태 (Socket.IO / RTDB / BroadcastChannel 동기화)
   const [gameState, setGameState] = useState({
     activeRoom: 'lobby',      // 'lobby' | 'music' | 'person'
     openRoom: 'music',        // 로비에서 현재 열려있는 포털: 'none' | 'music' | 'person'
     quizPhase: 'waiting',     // 'waiting' | 'question' | 'locked' | 'revealed' | 'winner'
     currentQuizId: 'm1',
+    revealedAnswer: '',       // 정답 공개 시 확정된 정답 ('A' | 'B' | '')
+    quizAnswerOverrides: {},  // 사회자가 전환한 문제별 정답 맵 { [quizId]: 'A' | 'B' }
+    customQuizzes: [],        // 사회자가 추가한 문제 목록 (전 기기 동기화)
     timer: 5,
     maxTimer: 5,
     timerPaused: false,       // 타이머 일시정지 여부
@@ -2107,12 +2107,23 @@ export default function App() {
     scorePerCorrect: 10,
     winnerBonus: 0,
     lastWinnerName: '',
+    botsEnabled: false,
+    botHostSessionId: '',
   });
   const [questionDuration, setQuestionDuration] = useState(5);
 
+  // 퀴즈 문제 목록 (기본 목록 + 사회자 추가 문제 + 실시간 정답 전환 반영)
+  const quizzes = useMemo(() => {
+    const custom = Array.isArray(gameState.customQuizzes) ? gameState.customQuizzes : [];
+    const overrides = gameState.quizAnswerOverrides || {};
+    return [...INITIAL_QUIZZES, ...custom].map((q) =>
+      overrides[q.id] ? { ...q, answer: overrides[q.id] } : q
+    );
+  }, [gameState.customQuizzes, gameState.quizAnswerOverrides]);
+
   // 참가자 전체 목록 (기본은 빈 배열 - 실제 로그인한 단원들만 실시간으로 등장하여 활동합니다)
   const [players, setPlayers] = useState([]);
-  const [botsEnabled, setBotsEnabled] = useState(false);
+  const botsEnabled = Boolean(gameState.botsEnabled);
   const [adminViewRoom, setAdminViewRoom] = useState('lobby'); // 어드민 전용 화면 보기 ('lobby' | 'music' | 'person')
   const [syncScreenWithAdmin, setSyncScreenWithAdmin] = useState(true);
   const [adminUnlocked, setAdminUnlocked] = useState(true);
@@ -2149,6 +2160,13 @@ export default function App() {
   const revealTimeoutRef = useRef(null);
   const enteringPortalRef = useRef(false);
   const lastLocalRoomChangeRef = useRef({ prevId: null, newId: null, until: 0 });
+  const sessionIdRef = useRef('s_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36));
+  const remotePlayersMapRef = useRef(new Map());
+  const lastSentMoveRef = useRef({ key: '', time: 0 });
+  const justLoggedInUntilRef = useRef(0);
+  const lastUiSyncTimeRef = useRef(0);
+  const lastBotSyncTimeRef = useRef(0);
+  const [presenceMap, setPresenceMap] = useState({});
 
   // 현재 선택된 문제 객체
   const currentQuiz = useMemo(
@@ -2162,23 +2180,40 @@ export default function App() {
     [players, myId]
   );
 
-  // 현재 화면에 보여줄 방 (참가자는 본인 방, 어드민은 어드민 화면 선택 방, 스크린은 송출 방)
+  // 현재 화면에 보여줄 방 (참가자는 본인 방, 어드민 프리뷰는 어드민 선택 방, 스크린은 송출 방)
   const currentViewRoom = useMemo(() => {
-    if (viewMode === 'player') return myPlayer?.room || 'lobby';
+    if (viewMode === 'player') return isAdminSession ? adminViewRoom : (myPlayer?.room || 'lobby');
     if (viewMode === 'admin') return adminViewRoom;
     return gameState.activeRoom || 'lobby';
-  }, [viewMode, myPlayer?.room, adminViewRoom, gameState.activeRoom]);
+  }, [viewMode, isAdminSession, adminViewRoom, myPlayer?.room, gameState.activeRoom]);
 
-  // 최신 players / gameState 참조 (하트비트 및 비동기 브로드캐스트 최신 상태 유지)
+  // 최신 players / gameState / 세션 참조 (60fps 루프가 불필요한 React 리렌더를 유발하지 않도록 분리)
   const playersRef = useRef(players);
-  useEffect(() => {
-    playersRef.current = players;
-  }, [players]);
+  const commitPlayers = useCallback((updaterOrNext, syncReact = true) => {
+    const prev = playersRef.current;
+    const next = typeof updaterOrNext === 'function' ? updaterOrNext(prev) : updaterOrNext;
+    playersRef.current = next;
+    if (syncReact) {
+      setPlayers(next);
+    }
+    return next;
+  }, []);
 
   const gameStateRef = useRef(gameState);
   useEffect(() => {
     gameStateRef.current = gameState;
   }, [gameState]);
+
+  const myIdRef = useRef(myId);
+  myIdRef.current = myId;
+  const myNicknameRef = useRef(myNickname);
+  myNicknameRef.current = myNickname;
+  const hasJoinedRef = useRef(hasJoined);
+  hasJoinedRef.current = hasJoined;
+  const botsEnabledRef = useRef(botsEnabled);
+  botsEnabledRef.current = botsEnabled;
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
 
   // 현재 접속 중인 활성 플레이어 목록 (예진봇/과거 유령 세션 원천 차단 & 닉네임 유일성 보장)
   const activePlayers = useMemo(() => {
@@ -2238,13 +2273,13 @@ export default function App() {
             return next;
           });
         } else if (type === 'SYNC_PLAYER_MOVE') {
-          setPlayers((prev) => {
+          commitPlayers((prev) => {
             const exists = prev.some((p) => p.id === payload.id);
             if (!exists) return [...prev, payload];
             return prev.map((p) => (p.id === payload.id ? { ...p, ...payload } : p));
           });
         } else if (type === 'SYNC_ALL_PLAYERS') {
-          setPlayers(payload);
+          commitPlayers(payload);
         }
       };
       broadcastRef.current = bc;
@@ -2280,11 +2315,15 @@ export default function App() {
       (snap) => {
         const data = snap.val();
         if (data) {
+          const prevBotsEnabled = Boolean(gameStateRef.current?.botsEnabled);
           setGameState((prev) => {
             const next = { ...prev, ...data };
             gameStateRef.current = next;
             return next;
           });
+          if (Boolean(data.botsEnabled) !== prevBotsEnabled) {
+            rebuildPlayersFromRemoteMap(true);
+          }
         }
       },
       (err) => console.warn('RTDB snapshot warning:', err)
@@ -2292,35 +2331,54 @@ export default function App() {
     return () => unsub();
   }, [user]);
 
-  // RTDB 플레이어 실시간 동기화 헬퍼 (90ms 초고속 쓰로틀링 + 좌표 정수화 + lastActive 갱신)
-  // 주의: 이동/정지/하트비트 동기화 시에는 서버 판정 필드(status, score 등)를 덮어쓰지 않아 탈락/유령 상태가 보존됨
+  // RTDB 플레이어 실시간 동기화 헬퍼 (115ms 쓰로틀링 + 중복 전송 스킵 + 경량 델타 전송으로 트래픽 ~90% 절감)
+  // 주의: 이동/정지/하트비트 동기화 시에는 서버 판정 필드(room, status, score 등)를 덮어쓰지 않아 탈락/유령/방 상태가 보존됨
   const syncPlayerToFirestore = useCallback((playerData, force = false, includeServerFields = false) => {
     if (!db || !user || !playerData) return;
     const now = performance.now();
-    if (!force && now - lastPlayerSyncTimeRef.current < 90) {
-      return; // 쓰로틀링 (90ms 이내 중복 전송 방지 — RTDB는 횟수 제한 없음)
+    if (!force && now - lastPlayerSyncTimeRef.current < 115) {
+      return;
     }
+    const rx = Math.round(playerData.x ?? 0);
+    const ry = Math.round(playerData.y ?? 0);
+
+    if (!includeServerFields) {
+      const moveKey = `${rx},${ry},${playerData.dir || 'down'},${Boolean(playerData.isMoving)},${playerData.selectedChoice ?? ''},${playerData.emote ?? ''}`;
+      if (!force && lastSentMoveRef.current.key === moveKey) {
+        return; // 좌표·상태가 동일하면 불필요한 DB 쓰기 생략
+      }
+      lastSentMoveRef.current = { key: moveKey, time: now };
+      lastPlayerSyncTimeRef.current = now;
+      const deltaPayload = Object.fromEntries(
+        Object.entries({
+          x: rx,
+          y: ry,
+          dir: playerData.dir || 'down',
+          isMoving: Boolean(playerData.isMoving),
+          selectedChoice: playerData.selectedChoice ?? null,
+          emote: playerData.emote ?? null,
+          nickname: playerData.nickname,
+          lastActive: Date.now()
+        }).filter(([, v]) => v !== undefined)
+      );
+      update(ref(db, `hanwoori_party_players/${playerData.id}`), deltaPayload).catch((err) =>
+        console.warn('Player sync error:', err)
+      );
+      return;
+    }
+
     lastPlayerSyncTimeRef.current = now;
     const {
       netX,
       netY,
-      room,
-      roomUpdateId,
-      status,
-      fallProgress,
-      score,
-      correctCount,
-      wins,
-      ...movementData
+      rtdbKey,
+      ...fullData
     } = playerData;
-    const baseData = includeServerFields
-      ? { ...movementData, room, roomUpdateId, status, fallProgress, score, correctCount, wins }
-      : movementData;
     const payload = Object.fromEntries(
       Object.entries({
-        ...baseData,
-        x: Math.round(baseData.x ?? 0),
-        y: Math.round(baseData.y ?? 0),
+        ...fullData,
+        x: rx,
+        y: ry,
         lastActive: Date.now()
       }).filter(([, v]) => v !== undefined)
     );
@@ -2329,118 +2387,228 @@ export default function App() {
     );
   }, [user]);
 
-  // RTDB 전체 플레이어 실시간 구독 (스마트폰 & PC & 스크린 초저지연 실시간 연동)
+  // remotePlayersMapRef -> live playersRef / React 상태 병합 헬퍼
+  const rebuildPlayersFromRemoteMap = useCallback((syncReact = true) => {
+    const cMyId = myIdRef.current;
+    const cMyNick = myNicknameRef.current;
+    const cHasJoined = hasJoinedRef.current;
+    const cBotsEnabled = botsEnabledRef.current;
+
+    const remotePlayers = Array.from(remotePlayersMapRef.current.values());
+    remotePlayers.sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+
+    commitPlayers((prev) => {
+      const map = new Map();
+      if (cBotsEnabled) {
+        prev.filter((p) => p.isBot).forEach((bot) => map.set(bot.id, bot));
+      }
+
+      const pendingRoom = lastLocalRoomChangeRef.current;
+      const isPendingLocalRoom = pendingRoom && Date.now() < pendingRoom.until;
+      remotePlayers.forEach((rp) => {
+        const isMe = rp.id === cMyId || (cMyNick && rp.nickname === cMyNick);
+        if (isMe) {
+          if (map.has(cMyId)) return;
+          const current = prev.find((p) => p.id === cMyId || p.nickname === cMyNick) || rp;
+          const isStaleLocalEcho =
+            isPendingLocalRoom &&
+            rp.roomUpdateId !== pendingRoom.newId &&
+            rp.roomUpdateId === pendingRoom.prevId;
+          if (rp.roomUpdateId && rp.roomUpdateId === pendingRoom.newId) {
+            lastLocalRoomChangeRef.current.until = 0;
+          }
+          const shouldAdoptRemoteRoom =
+            !isStaleLocalEcho &&
+            Boolean(rp.room) &&
+            (rp.room !== current.room || (rp.roomUpdateId && rp.roomUpdateId !== current.roomUpdateId));
+          map.set(cMyId, {
+            ...current,
+            id: cMyId,
+            rtdbKey: rp.rtdbKey || current.rtdbKey,
+            nickname: cMyNick || rp.nickname,
+            room: shouldAdoptRemoteRoom ? rp.room : (current.room || 'lobby'),
+            roomUpdateId: shouldAdoptRemoteRoom ? (rp.roomUpdateId || current.roomUpdateId) : current.roomUpdateId,
+            x: shouldAdoptRemoteRoom && rp.x !== undefined ? rp.x : current.x,
+            y: shouldAdoptRemoteRoom && rp.y !== undefined ? rp.y : current.y,
+            targetX: shouldAdoptRemoteRoom ? null : current.targetX,
+            targetY: shouldAdoptRemoteRoom ? null : current.targetY,
+            selectedChoice: shouldAdoptRemoteRoom ? (rp.selectedChoice ?? null) : current.selectedChoice,
+            score: rp.score !== undefined ? rp.score : current.score,
+            wins: rp.wins !== undefined ? rp.wins : current.wins,
+            correctCount: rp.correctCount !== undefined ? rp.correctCount : current.correctCount,
+            status: rp.status || current.status,
+            fallProgress: rp.fallProgress !== undefined ? rp.fallProgress : current.fallProgress,
+            lastActive: Date.now()
+          });
+        } else {
+          const existingWithSameNick = Array.from(map.values()).find((p) => p.nickname === rp.nickname);
+          if (!existingWithSameNick) {
+            const prevRemote = prev.find((p) => p.id === rp.id);
+            const sameRoomAsPrev =
+              prevRemote &&
+              (prevRemote.room || 'lobby') === (rp.room || 'lobby') &&
+              prevRemote.roomUpdateId === rp.roomUpdateId;
+            map.set(rp.id, {
+              ...rp,
+              x: sameRoomAsPrev ? prevRemote.x : rp.x,
+              y: sameRoomAsPrev ? prevRemote.y : rp.y,
+              netX: rp.x,
+              netY: rp.y
+            });
+          }
+        }
+      });
+
+      if (cHasJoined && cMyId && !map.has(cMyId)) {
+        const localMe = prev.find((p) => p.id === cMyId);
+        if (localMe) {
+          map.set(cMyId, localMe);
+        }
+      }
+      return Array.from(map.values());
+    }, syncReact);
+  }, [commitPlayers]);
+
+  // RTDB 변경분 단위 실시간 구독 (onChildAdded/Changed/Removed — 전체 재다운로드 방지 & React 리렌더 최소화)
   useEffect(() => {
     if (!db || !user) return;
     const playersRtdbRef = ref(db, 'hanwoori_party_players');
-    const unsub = onValue(
-      playersRtdbRef,
-      (snap) => {
-        const val = snap.val() || {};
-        const remotePlayers = [];
-        Object.entries(val).forEach(([docId, data]) => {
-          if (!data || !data.nickname) return;
-          // 1. 관리자가 봇을 활성화하지 않았는데 봇 문서가 남아있으면 RTDB에서 즉시 삭제
-          if (data.isBot && !botsEnabled) {
-            remove(ref(db, `hanwoori_party_players/${docId}`)).catch(() => {});
-            return;
+    remotePlayersMapRef.current.clear();
+
+    const handleChildUpsert = (snap, isChange = false) => {
+      const docId = snap.key;
+      const data = snap.val();
+      if (!data || !data.nickname) {
+        remotePlayersMapRef.current.delete(docId);
+        rebuildPlayersFromRemoteMap(true);
+        return;
+      }
+      if (data.isBot && !botsEnabledRef.current) {
+        // 다른 창에서 아직 gameState 동기화 전일 수 있으므로 RTDB 문서는 삭제하지 않고 메모리맵에만 보관
+        remotePlayersMapRef.current.set(docId, { ...data, id: data.id || docId, rtdbKey: docId });
+        return;
+      }
+      const rp = { ...data, id: data.id || docId, rtdbKey: docId };
+      remotePlayersMapRef.current.set(docId, rp);
+
+      // 본인/타인 모두 단순 이동(좌표·방향) 변경만 있는 경우: React 전체 리렌더 없이 60fps 루프만 갱신
+      if (isChange) {
+        const cMyId = myIdRef.current;
+        const cMyNick = myNicknameRef.current;
+        const isMe = rp.id === cMyId || (cMyNick && rp.nickname === cMyNick);
+        const prevEntry = playersRef.current.find((p) => (isMe ? p.id === cMyId : p.id === rp.id));
+        const serverFieldsUnchanged =
+          prevEntry &&
+          (prevEntry.room || 'lobby') === (rp.room || 'lobby') &&
+          prevEntry.roomUpdateId === rp.roomUpdateId &&
+          prevEntry.status === rp.status &&
+          (prevEntry.fallProgress ?? 0) === (rp.fallProgress ?? 0) &&
+          (prevEntry.score ?? 0) === (rp.score ?? 0) &&
+          (prevEntry.wins ?? 0) === (rp.wins ?? 0) &&
+          (prevEntry.correctCount ?? 0) === (rp.correctCount ?? 0) &&
+          (prevEntry.selectedChoice ?? null) === (rp.selectedChoice ?? null) &&
+          (prevEntry.emote ?? null) === (rp.emote ?? null) &&
+          prevEntry.nickname === rp.nickname &&
+          prevEntry.avatarId === rp.avatarId;
+        if (serverFieldsUnchanged) {
+          if (!isMe) {
+            prevEntry.netX = rp.x;
+            prevEntry.netY = rp.y;
+            prevEntry.dir = rp.dir || prevEntry.dir;
+            prevEntry.isMoving = Boolean(rp.isMoving);
           }
-          // 2. 실제 단원은 가만히 있어도 절대 임의 제외/삭제하지 않음
-          remotePlayers.push({ ...data, id: data.id || docId });
-        });
+          prevEntry.lastActive = rp.lastActive || Date.now();
+          return;
+        }
+      }
+      rebuildPlayersFromRemoteMap(true);
+    };
 
-        // 동일 닉네임 중복 세션이 있을 경우 가장 최근 활동 세션이 우선 선택되도록 최신순 정렬
-        remotePlayers.sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+    const unsubAdd = onChildAdded(playersRtdbRef, (s) => handleChildUpsert(s, false));
+    const unsubChange = onChildChanged(playersRtdbRef, (s) => handleChildUpsert(s, true));
+    const unsubRemove = onChildRemoved(playersRtdbRef, (s) => {
+      remotePlayersMapRef.current.delete(s.key);
+      rebuildPlayersFromRemoteMap(true);
+    });
 
-        setPlayers((prev) => {
-          const map = new Map();
-          // 1. 봇이 활성화되어 있을 때만 기존 봇 유지
-          if (botsEnabled) {
-            prev.filter((p) => p.isBot).forEach((bot) => map.set(bot.id, bot));
-          }
+    return () => {
+      unsubAdd();
+      unsubChange();
+      unsubRemove();
+    };
+  }, [user, rebuildPlayersFromRemoteMap]);
 
-          // 2. 원격 플레이어 적용 (동일 닉네임 중복 제거 & 부드러운 보간을 위해 netX/netY 분리)
-          const pendingRoom = lastLocalRoomChangeRef.current;
-          const isPendingLocalRoom = pendingRoom && Date.now() < pendingRoom.until;
-          remotePlayers.forEach((rp) => {
-            const isMe = rp.id === myId || (myNickname && rp.nickname === myNickname);
-            if (isMe) {
-              if (map.has(myId)) return;
-              const current = prev.find((p) => p.id === myId || p.nickname === myNickname) || rp;
-              const isStaleLocalEcho =
-                isPendingLocalRoom &&
-                rp.roomUpdateId !== pendingRoom.newId &&
-                rp.roomUpdateId === pendingRoom.prevId;
-              if (rp.roomUpdateId && rp.roomUpdateId === pendingRoom.newId) {
-                lastLocalRoomChangeRef.current.until = 0;
-              }
-              const shouldAdoptRemoteRoom =
-                !isStaleLocalEcho &&
-                Boolean(rp.room) &&
-                (rp.room !== current.room || (rp.roomUpdateId && rp.roomUpdateId !== current.roomUpdateId));
-              map.set(myId, {
-                ...current,
-                id: myId,
-                nickname: myNickname || rp.nickname,
-                room: shouldAdoptRemoteRoom ? rp.room : (current.room || 'lobby'),
-                roomUpdateId: shouldAdoptRemoteRoom ? (rp.roomUpdateId || current.roomUpdateId) : current.roomUpdateId,
-                x: shouldAdoptRemoteRoom && rp.x !== undefined ? rp.x : current.x,
-                y: shouldAdoptRemoteRoom && rp.y !== undefined ? rp.y : current.y,
-                targetX: shouldAdoptRemoteRoom ? null : current.targetX,
-                targetY: shouldAdoptRemoteRoom ? null : current.targetY,
-                selectedChoice: shouldAdoptRemoteRoom ? (rp.selectedChoice ?? null) : current.selectedChoice,
-                score: rp.score !== undefined ? rp.score : current.score,
-                wins: rp.wins !== undefined ? rp.wins : current.wins,
-                correctCount: rp.correctCount !== undefined ? rp.correctCount : current.correctCount,
-                status: rp.status || current.status,
-                fallProgress: rp.fallProgress !== undefined ? rp.fallProgress : current.fallProgress,
-                lastActive: Date.now()
-              });
-            } else {
-              // 다른 단원: 동일 닉네임 중복 제거 & 같은 방일 때만 기존 렌더링 좌표 유지 (방 변경 시 즉시 순간이동)
-              const existingWithSameNick = Array.from(map.values()).find((p) => p.nickname === rp.nickname);
-              if (!existingWithSameNick) {
-                const prevRemote = prev.find((p) => p.id === rp.id);
-                const sameRoomAsPrev =
-                  prevRemote &&
-                  (prevRemote.room || 'lobby') === (rp.room || 'lobby') &&
-                  prevRemote.roomUpdateId === rp.roomUpdateId;
-                map.set(rp.id, {
-                  ...rp,
-                  x: sameRoomAsPrev ? prevRemote.x : rp.x,
-                  y: sameRoomAsPrev ? prevRemote.y : rp.y,
-                  netX: rp.x,
-                  netY: rp.y
-                });
-              }
-            }
-          });
-
-          // 3. 내가 이미 로그인했는데 아직 Firestore에 내 문서가 도착 전이라면 절대 삭제하지 않고 유지
-          if (hasJoined && myId && !map.has(myId)) {
-            const localMe = prev.find((p) => p.id === myId);
-            if (localMe) {
-              map.set(myId, localMe);
-            }
-          }
-          return Array.from(map.values());
-        });
-      },
-      (err) => console.warn('Firestore players snapshot warning:', err)
-    );
-    return () => unsub();
-  }, [user, myId, myNickname, hasJoined, botsEnabled]);
-
-  // Firebase Auth 완료 직후 이미 로그인 상태라면 내 캐릭터 즉시 RTDB에 등록 + 창 닫힘 자동 정리(onDisconnect)
+  // WebSocket 연결/재연결 감지(.info/connected) + 다중 탭 안전한 sessionId 기반 접속 상태 등록 (캐릭터 노드 삭제 안 함!)
   useEffect(() => {
     if (!db || !user || !hasJoined || !myId) return;
-    const myRtdbRef = ref(db, `hanwoori_party_players/${myId}`);
-    onDisconnect(myRtdbRef).remove().catch(() => {});
-    const me = playersRef.current.find((p) => p.id === myId);
-    if (me) {
-      syncPlayerToFirestore(me, true, true);
+    const connectedRef = ref(db, '.info/connected');
+    const myPresenceSessionRef = ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`);
+
+    const unsub = onValue(connectedRef, (snap) => {
+      if (snap.val() === true) {
+        onDisconnect(myPresenceSessionRef).remove().catch(() => {});
+        set(myPresenceSessionRef, true).catch(() => {});
+        const me = playersRef.current.find((p) => p.id === myId);
+        if (me) {
+          syncPlayerToFirestore(me, true, false);
+        }
+      }
+    });
+
+    const meNow = playersRef.current.find((p) => p.id === myId);
+    if (meNow) {
+      syncPlayerToFirestore(meNow, true, true);
     }
+
+    return () => {
+      unsub();
+      remove(myPresenceSessionRef).catch(() => {});
+    };
   }, [user, hasJoined, myId, syncPlayerToFirestore]);
+
+  // 관리자 강제 로그아웃(퇴장) 실시간 수신 -> 강제 퇴장당하면 즉시 로그인 화면으로 전환
+  useEffect(() => {
+    if (!db || !user || !hasJoined || !myId) return;
+    const kickRef = ref(db, `hanwoori_party/kicks/${myId}`);
+    const unsub = onValue(kickRef, (snap) => {
+      const kickedAt = snap.val();
+      if (!kickedAt) return;
+      if (Date.now() < justLoggedInUntilRef.current) return;
+
+      remove(kickRef).catch(() => {});
+      remove(ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`)).catch(() => {});
+      remove(ref(db, `hanwoori_party_players/${myId}`)).catch(() => {});
+      try {
+        localStorage.removeItem('hanwoori_user_profile');
+      } catch (e) {}
+      setHasJoined(false);
+      setIsAdminSession(false);
+      setMyNickname('');
+      setMyPhoneLast4('');
+      setUserNameInput('');
+      setPhoneLast4Input('');
+      setViewMode('player');
+      alert('사회자에 의해 로그아웃되었습니다. 필요 시 다시 로그인해주세요.');
+    });
+    return () => unsub();
+  }, [user, hasJoined, myId]);
+
+  // 관리자 화면에서만 실시간 접속 여부(🟢 접속중 / ⚪ 미접속) 표시를 위해 경량 presence 구독
+  useEffect(() => {
+    if (!db || !user || viewMode !== 'admin') return;
+    const presenceRootRef = ref(db, 'hanwoori_party_presence');
+    const unsub = onValue(presenceRootRef, (snap) => {
+      const val = snap.val() || {};
+      const next = {};
+      Object.entries(val).forEach(([pid, sessions]) => {
+        if (sessions && typeof sessions === 'object' && Object.keys(sessions).length > 0) {
+          next[pid] = true;
+        }
+      });
+      setPresenceMap(next);
+    });
+    return () => unsub();
+  }, [user, viewMode]);
 
   // 내 활성 상태 주기적 하트비트 전송 (30초마다 + 화면 복귀 시 즉시 lastActive 갱신)
   useEffect(() => {
@@ -2453,14 +2621,22 @@ export default function App() {
     };
     const interval = setInterval(sendHeartbeat, 30000);
     const onVisChange = () => {
-      if (document.visibilityState === 'visible') sendHeartbeat();
+      if (document.visibilityState === 'visible') {
+        const me = playersRef.current.find((p) => p.id === myId);
+        if (me && db && user) {
+          const myPresenceSessionRef = ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`);
+          onDisconnect(myPresenceSessionRef).remove().catch(() => {});
+          set(myPresenceSessionRef, true).catch(() => {});
+        }
+        sendHeartbeat();
+      }
     };
     document.addEventListener('visibilitychange', onVisChange);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [hasJoined, myId, myNickname, syncPlayerToFirestore]);
+  }, [hasJoined, myId, myNickname, user, syncPlayerToFirestore]);
 
   // ==========================================
   // 6. COLLISION DETECTION & MOVEMENT ENGINE
@@ -2546,9 +2722,10 @@ export default function App() {
       setIsAdminSession(true);
       setHasJoined(false);
       setViewMode('admin');
-      setPlayers((prev) => prev.filter((p) => p.id !== adminPlayerId && p.nickname !== member.name));
+      commitPlayers((prev) => prev.filter((p) => p.id !== adminPlayerId && p.nickname !== member.name));
       if (db && user) {
         remove(ref(db, `hanwoori_party_players/${adminPlayerId}`)).catch(() => {});
+        remove(ref(db, `hanwoori_party_presence/${adminPlayerId}`)).catch(() => {});
       }
       try {
         localStorage.setItem('hanwoori_user_profile', JSON.stringify({
@@ -2566,6 +2743,10 @@ export default function App() {
     const finalPhone = cleanPhone || member.phone || '0000';
     const playerId = `u_${finalPhone}_${member.name}`;
 
+    justLoggedInUntilRef.current = Date.now() + 3000;
+    if (db && user) {
+      remove(ref(db, `hanwoori_party/kicks/${playerId}`)).catch(() => {});
+    }
     setIsAdminSession(false);
     setMyId(playerId);
     setMyNickname(finalNick);
@@ -2585,46 +2766,44 @@ export default function App() {
       }));
     } catch (err) {}
 
-    setPlayers((prev) => {
-      // 내 닉네임과 일치하는 과거/임시 캐릭터 전부 청소 후 내 캐릭터 1개만 등록
-      const filtered = prev.filter((p) => p.id !== playerId && p.nickname !== finalNick);
-      const existing = prev.find((p) => p.id === playerId || p.nickname === finalNick);
-      if (existing && existing.id && existing.id !== playerId && !existing.isBot && db && user) {
-        remove(ref(db, `hanwoori_party_players/${existing.id}`)).catch(() => {});
-      }
-      const myData = existing
-        ? { ...existing, id: playerId, nickname: finalNick, avatarId: assignedAvatarId, lastActive: Date.now() }
-        : {
-            id: playerId,
-            nickname: finalNick,
-            avatarId: assignedAvatarId,
-            isBot: false,
-            room: 'lobby',
-            roomUpdateId: 'login_' + Date.now(),
-            x: 580 + (Math.random() * 60 - 30),
-            y: 650 + (Math.random() * 40 - 20),
-            targetX: null,
-            targetY: null,
-            dir: 'down',
-            isMoving: false,
-            status: 'alive',
-            fallProgress: 0,
-            selectedChoice: null,
-            score: 0,
-            correctCount: 0,
-            wins: 0,
-            gamesPlayed: 1,
-            emote: '🎵',
-            seed: Math.random() * 10,
-            lastActive: Date.now()
-          };
+    const prev = playersRef.current;
+    const filtered = prev.filter((p) => p.id !== playerId && p.nickname !== finalNick);
+    const existing = prev.find((p) => p.id === playerId || p.nickname === finalNick);
+    if (existing && existing.id && existing.id !== playerId && !existing.isBot && db && user) {
+      remove(ref(db, `hanwoori_party_players/${existing.rtdbKey || existing.id}`)).catch(() => {});
+    }
+    const myData = existing
+      ? { ...existing, id: playerId, nickname: finalNick, avatarId: assignedAvatarId, lastActive: Date.now() }
+      : {
+          id: playerId,
+          nickname: finalNick,
+          avatarId: assignedAvatarId,
+          isBot: false,
+          room: 'lobby',
+          roomUpdateId: 'login_' + Date.now(),
+          x: 580 + (Math.random() * 60 - 30),
+          y: 650 + (Math.random() * 40 - 20),
+          targetX: null,
+          targetY: null,
+          dir: 'down',
+          isMoving: false,
+          status: 'alive',
+          fallProgress: 0,
+          selectedChoice: null,
+          score: 0,
+          correctCount: 0,
+          wins: 0,
+          gamesPlayed: 1,
+          emote: '🎵',
+          seed: Math.random() * 10,
+          lastActive: Date.now()
+        };
 
-      if (broadcastRef.current) {
-        broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: myData });
-      }
-      syncPlayerToFirestore(myData, true, true);
-      return [...filtered, myData];
-    });
+    commitPlayers([...filtered, myData]);
+    if (broadcastRef.current) {
+      broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: myData });
+    }
+    syncPlayerToFirestore(myData, true, true);
 
     if (member.isAdmin) {
       alert(`환영합니다, 관리자 ${member.name}님!\n사회자 콘솔(/admin)과 스크린 모드를 이용하실 수 있습니다.`);
@@ -2649,13 +2828,12 @@ export default function App() {
       }
     } catch (err) {}
 
-    setPlayers((prev) => {
-      const existing = prev.find((p) => p.id === myId);
-      if (!existing) return prev;
+    const existing = playersRef.current.find((p) => p.id === myId);
+    if (existing) {
       const updated = { ...existing, nickname: cleanName };
+      commitPlayers((prev) => prev.map((p) => (p.id === myId ? updated : p)));
       syncPlayerToFirestore(updated, true);
-      return prev.map((p) => (p.id === myId ? updated : p));
-    });
+    }
     alert('이름이 성공적으로 변경되었습니다!');
   };
 
@@ -2667,6 +2845,7 @@ export default function App() {
         : '다른 사람으로 다시 로그인하시겠습니까?';
     if (window.confirm(confirmMsg)) {
       if (db && user && myId) {
+        remove(ref(db, `hanwoori_party_presence/${myId}/${sessionIdRef.current}`)).catch(() => {});
         remove(ref(db, `hanwoori_party_players/${myId}`)).catch(() => {});
       }
       try {
@@ -2726,7 +2905,7 @@ export default function App() {
     const targetX = Math.max(60, Math.min(MAP_WIDTH - 60, rawX));
     const targetY = Math.max(250, Math.min(MAP_HEIGHT - 35, rawY));
 
-    setPlayers((prev) =>
+    commitPlayers((prev) =>
       prev.map((p) => (p.id === myId ? { ...p, targetX, targetY } : p))
     );
   };
@@ -2741,16 +2920,12 @@ export default function App() {
     const targetX = zone === 'A' ? 280 + (Math.random() * 120 - 60) : 900 + (Math.random() * 120 - 60);
     const targetY = 470 + (Math.random() * 140 - 70);
 
-    setPlayers((prev) =>
-      prev.map((p) => {
-        if (p.id === myId) {
-          const updated = { ...p, targetX, targetY, selectedChoice: zone };
-          syncPlayerToFirestore(updated, true, false);
-          return updated;
-        }
-        return p;
-      })
-    );
+    const me = playersRef.current.find((p) => p.id === myId);
+    if (me) {
+      const updated = { ...me, targetX, targetY, selectedChoice: zone };
+      commitPlayers((prev) => prev.map((p) => (p.id === myId ? updated : p)));
+      syncPlayerToFirestore(updated, true, false);
+    }
   };
 
   // 로비에서 개방된 퀴즈방 출입문으로 자동 이동 및 입장
@@ -2758,7 +2933,7 @@ export default function App() {
     const portal = PORTALS[portalKey];
     if (!portal) return;
     soundFX.playSelect();
-    setPlayers((prev) =>
+    commitPlayers((prev) =>
       prev.map((p) =>
         p.id === myId
           ? { ...p, targetX: portal.entryX, targetY: portal.entryY }
@@ -2774,27 +2949,19 @@ export default function App() {
     if (emoteTimerRef.current) {
       clearTimeout(emoteTimerRef.current);
     }
-    setPlayers((prev) =>
-      prev.map((p) => {
-        if (p.id === myId) {
-          const updated = { ...p, emote: emoji };
-          syncPlayerToFirestore(updated, true);
-          return updated;
-        }
-        return p;
-      })
-    );
+    const me = playersRef.current.find((p) => p.id === myId);
+    if (me) {
+      const updated = { ...me, emote: emoji };
+      commitPlayers((prev) => prev.map((p) => (p.id === myId ? updated : p)));
+      syncPlayerToFirestore(updated, true);
+    }
     emoteTimerRef.current = setTimeout(() => {
-      setPlayers((prev) =>
-        prev.map((p) => {
-          if (p.id === myId) {
-            const cleared = { ...p, emote: null };
-            syncPlayerToFirestore(cleared, true);
-            return cleared;
-          }
-          return p;
-        })
-      );
+      const curMe = playersRef.current.find((p) => p.id === myId);
+      if (curMe) {
+        const cleared = { ...curMe, emote: null };
+        commitPlayers((prev) => prev.map((p) => (p.id === myId ? cleared : p)));
+        syncPlayerToFirestore(cleared, true);
+      }
       emoteTimerRef.current = null;
     }, 5000);
   };
@@ -2828,6 +2995,7 @@ export default function App() {
     broadcastState((prev) => ({
       ...prev,
       quizPhase: 'revealed',
+      revealedAnswer: ans,
       timerPaused: false,
       trapdoorOpen: true,
       trapdoorProgress: 1
@@ -2863,14 +3031,14 @@ export default function App() {
     const fallingIds = new Set(revealedList.filter((p) => p.status === 'falling').map((p) => p.id));
     const cheeringIds = new Set(revealedList.filter((p) => p.status === 'cheering').map((p) => p.id));
 
-    setPlayers(revealedList);
+    commitPlayers(revealedList);
     if (viewMode === 'admin' && broadcastRef.current) {
       broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: revealedList });
     }
     if (db && user && viewMode === 'admin') {
       const revealBatch = {};
       revealedList.forEach((p) => {
-        if (!p.isBot && p.id && p.nickname) {
+        if ((!p.isBot || gameStateRef.current.botsEnabled) && p.id && p.nickname) {
           revealBatch[`${p.id}/status`] = p.status;
           revealBatch[`${p.id}/score`] = p.score ?? 0;
           revealBatch[`${p.id}/correctCount`] = p.correctCount ?? 0;
@@ -2929,6 +3097,7 @@ export default function App() {
         broadcastState((st) => ({
           ...st,
           quizPhase: 'waiting',
+          revealedAnswer: '',
           trapdoorOpen: false,
           trapdoorProgress: 0
         }));
@@ -2943,6 +3112,7 @@ export default function App() {
           broadcastState((st) => ({
             ...st,
             quizPhase: 'winner',
+            revealedAnswer: '',
             lastWinnerName: winner.nickname,
             trapdoorOpen: false,
             trapdoorProgress: 0
@@ -2957,13 +3127,14 @@ export default function App() {
           broadcastState((st) => ({
             ...st,
             quizPhase: 'waiting',
+            revealedAnswer: '',
             trapdoorOpen: false,
             trapdoorProgress: 0
           }));
         }
       }
 
-      setPlayers((prev) =>
+      commitPlayers((prev) =>
         prev.map((p) => {
           if (fallingIds.has(p.id)) {
             if (isWarmup) {
@@ -3011,7 +3182,7 @@ export default function App() {
       if (db && user && viewMode === 'admin') {
         const doneBatch = {};
         nextPlayers.forEach((p) => {
-          if (!p.isBot && p.id && p.nickname) {
+          if ((!p.isBot || gameStateRef.current.botsEnabled) && p.id && p.nickname) {
             doneBatch[`${p.id}/status`] = p.status;
             doneBatch[`${p.id}/score`] = p.score ?? 0;
             doneBatch[`${p.id}/wins`] = p.wins ?? 0;
@@ -3101,12 +3272,12 @@ export default function App() {
       y: 440 + (Math.random() * 120 - 60),
       dir: 'down'
     };
-    setPlayers((prev) => prev.map((p) => (p.id === myId ? nextMe : p)));
+    commitPlayers((prev) => prev.map((p) => (p.id === myId ? nextMe : p)));
     if (broadcastRef.current) {
       broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: nextMe });
     }
     syncPlayerToFirestore(nextMe, true, true);
-  }, [myId, syncPlayerToFirestore]);
+  }, [myId, syncPlayerToFirestore, commitPlayers]);
 
   // 참가자 본인만 음악실 로비로 복귀 (다른 사람 강제 이동 없음!)
   const handlePlayerReturnToLobby = useCallback(() => {
@@ -3134,12 +3305,12 @@ export default function App() {
       y: 620 + (Math.random() * 60 - 30),
       dir: 'down'
     };
-    setPlayers((prev) => prev.map((p) => (p.id === myId ? nextMe : p)));
+    commitPlayers((prev) => prev.map((p) => (p.id === myId ? nextMe : p)));
     if (broadcastRef.current) {
       broadcastRef.current.postMessage({ type: 'SYNC_PLAYER_MOVE', payload: nextMe });
     }
     syncPlayerToFirestore(nextMe, true, true);
-  }, [myId, syncPlayerToFirestore]);
+  }, [myId, syncPlayerToFirestore, commitPlayers]);
 
   // ==========================================
   // 8. 60FPS GAME ANIMATION & BOT AI LOOP (단일 안정 루프 - 프레임 재시작 없음)
@@ -3201,214 +3372,285 @@ export default function App() {
 
       const hasManualInput = Math.abs(manualDx) > 0.05 || Math.abs(manualDy) > 0.05;
 
-      // 플레이어 및 AI 합창단원 위치 업데이트
-      setPlayers((prevPlayers) => {
-        let stateChanged = false;
-        const nextPlayers = prevPlayers.map((p) => {
-          const pRoom = p.room || 'lobby';
-          const isPlayerLocked =
-            pRoom !== 'lobby' &&
-            (lGameState.quizPhase === 'locked' || lGameState.quizPhase === 'revealed');
+      // 플레이어 및 AI 합창단원 위치 업데이트 (60fps Ref 직접 갱신 — 매 프레임 React 전체 리렌더 차단)
+      const prevPlayers = playersRef.current;
+      let stateChanged = false;
+      let stoppedMe = null;
+      const stoppedBots = [];
+      let myChoiceChanged = false;
+      let quizMoved = false;
 
-          // 추락 애니메이션 진행
-          if (p.status === 'falling') {
-            stateChanged = true;
-            return { ...p, fallProgress: Math.min(1, (p.fallProgress || 0) + dt * 0.75) };
-          }
+      const nextPlayers = prevPlayers.map((p) => {
+        const pRoom = p.room || 'lobby';
+        const isPlayerLocked =
+          pRoom !== 'lobby' &&
+          (lGameState.quizPhase === 'locked' || lGameState.quizPhase === 'revealed');
 
-          // 선택 잠금 시간에는 생존자만 이동 제한 (귀신 관전자는 자유롭게 이동 가능!)
-          if (isPlayerLocked && p.status !== 'spectator') {
-            if (p.isMoving) {
-              stateChanged = true;
-              return { ...p, isMoving: false };
-            }
-            return p;
-          }
-
-          let vx = 0;
-          let vy = 0;
-          let nextTargetX = p.targetX;
-          let nextTargetY = p.targetY;
-
-          // 1) 내 캐릭터 조작 처리
-          if (p.id === lMyId) {
-            if (!lHasJoined || lViewMode !== 'player') {
-              return p; // 로그인 전이나 관리자/스크린 모드에서는 맵에서 내 캐릭터 이동 안 함
-            }
-            if (hasManualInput) {
-              nextTargetX = null;
-              nextTargetY = null;
-              const len = Math.hypot(manualDx, manualDy) || 1;
-              vx = (manualDx / len) * 210;
-              vy = (manualDy / len) * 210;
-            } else if (nextTargetX !== null && nextTargetY !== null) {
-              const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
-              if (dist < 8) {
-                nextTargetX = null;
-                nextTargetY = null;
-              } else {
-                vx = ((nextTargetX - p.x) / dist) * 220;
-                vy = ((nextTargetY - p.y) / dist) * 220;
-              }
-            }
-          }
-          // 2) AI 합창단원 봇 자율 행동
-          else if (p.isBot && lBotsEnabled) {
-            if (nextTargetX !== null && nextTargetY !== null) {
-              const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
-              if (dist < 10) {
-                nextTargetX = null;
-                nextTargetY = null;
-              } else {
-                vx = ((nextTargetX - p.x) / dist) * 145;
-                vy = ((nextTargetY - p.y) / dist) * 145;
-              }
-            } else if (Math.random() < 0.015) {
-              if (pRoom === 'lobby') {
-                const rx = 180 + Math.random() * 840;
-                const ry = 360 + Math.random() * 380;
-                if (!lIsBlocked(rx, ry, 'lobby')) {
-                  nextTargetX = rx;
-                  nextTargetY = ry;
-                }
-              } else if (lGameState.quizPhase === 'question') {
-                const pickA = Math.random() < 0.55;
-                nextTargetX = pickA ? 140 + Math.random() * 360 : 680 + Math.random() * 360;
-                nextTargetY = 300 + Math.random() * 380;
-              }
-            }
-          }
-          // 3) 다른 실제 단원(원격 플레이어): 60fps 부드러운 위치 보간 (Lerp)
-          else if (p.netX !== undefined && p.netY !== undefined) {
-            const dx = p.netX - p.x;
-            const dy = p.netY - p.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist > 0.5) {
-              stateChanged = true;
-              const alpha = Math.min(1, dt * 15);
-              let remoteDir = p.dir || 'down';
-              if (dist > 8) {
-                if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
-                  remoteDir = dx > 0 ? 'right' : 'left';
-                } else {
-                  remoteDir = dy > 0 ? 'down' : 'up';
-                }
-              }
-              return {
-                ...p,
-                x: dist > 180 ? p.netX : p.x + dx * alpha,
-                y: dist > 180 ? p.netY : p.y + dy * alpha,
-                dir: remoteDir,
-                isMoving: dist > 1.5
-              };
-            }
-            if (p.isMoving) {
-              stateChanged = true;
-              return { ...p, isMoving: false };
-            }
-            return p;
-          }
-
-          if (vx === 0 && vy === 0) {
-            if (p.isMoving || p.targetX !== nextTargetX) {
-              stateChanged = true;
-              const stopped = { ...p, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
-              if (p.id === lMyId) {
-                lSyncPlayer(stopped, true);
-              }
-              return stopped;
-            }
-            return p;
-          }
-
+        // 추락 애니메이션 진행
+        if (p.status === 'falling') {
           stateChanged = true;
-          let nx = p.x + vx * dt;
-          let ny = p.y + vy * dt;
+          return { ...p, fallProgress: Math.min(1, (p.fallProgress || 0) + dt * 0.75) };
+        }
 
-          // 충돌 체크 (X축, Y축 슬라이딩 처리)
-          if (lIsBlocked(nx, ny, pRoom)) {
-            if (!lIsBlocked(nx, p.y, pRoom)) {
-              ny = p.y;
-            } else if (!lIsBlocked(p.x, ny, pRoom)) {
-              nx = p.x;
-            } else {
-              nx = p.x;
-              ny = p.y;
+        // 선택 잠금 시간에는 생존자만 이동 제한 (귀신 관전자는 자유롭게 이동 가능!)
+        if (isPlayerLocked && p.status !== 'spectator') {
+          if (p.isMoving) {
+            stateChanged = true;
+            return { ...p, isMoving: false };
+          }
+          return p;
+        }
+
+        let vx = 0;
+        let vy = 0;
+        let nextTargetX = p.targetX;
+        let nextTargetY = p.targetY;
+
+        // 1) 내 캐릭터 조작 처리
+        if (p.id === lMyId) {
+          if (!lHasJoined || lViewMode !== 'player') {
+            return p; // 로그인 전이나 관리자/스크린 모드에서는 맵에서 내 캐릭터 이동 안 함
+          }
+          if (hasManualInput) {
+            nextTargetX = null;
+            nextTargetY = null;
+            const len = Math.hypot(manualDx, manualDy) || 1;
+            vx = (manualDx / len) * 210;
+            vy = (manualDy / len) * 210;
+          } else if (nextTargetX !== null && nextTargetY !== null) {
+            const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
+            if (dist < 8) {
               nextTargetX = null;
               nextTargetY = null;
+            } else {
+              vx = ((nextTargetX - p.x) / dist) * 220;
+              vy = ((nextTargetY - p.y) / dist) * 220;
             }
           }
-
-          // 바라보는 방향 계산 (충돌 슬라이딩 후 실제 이동량 기준, 좌우 이동 우선 보정)
-          const adx = nx - p.x;
-          const ady = ny - p.y;
-          let dir = p.dir || 'down';
-          if (Math.abs(adx) > 0.01 || Math.abs(ady) > 0.01) {
-            if (Math.abs(adx) >= Math.abs(ady) * 0.85) {
-              dir = adx > 0 ? 'right' : 'left';
+        }
+        // 2) AI 합창단원 봇 자율 행동 (봇을 소환한 어드민 창에서만 AI 조종, 다른 창은 netX/netY 부드러운 보간)
+        else if (
+          p.isBot &&
+          lBotsEnabled &&
+          lViewMode === 'admin' &&
+          (!lGameState.botHostSessionId || lGameState.botHostSessionId === sessionIdRef.current)
+        ) {
+          if (nextTargetX !== null && nextTargetY !== null) {
+            const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
+            if (dist < 10) {
+              nextTargetX = null;
+              nextTargetY = null;
             } else {
-              dir = ady > 0 ? 'down' : 'up';
+              vx = ((nextTargetX - p.x) / dist) * 145;
+              vy = ((nextTargetY - p.y) / dist) * 145;
             }
-          } else if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
-            if (Math.abs(vx) >= Math.abs(vy) * 0.85) {
-              dir = vx > 0 ? 'right' : 'left';
-            } else {
-              dir = vy > 0 ? 'down' : 'up';
+          } else if (Math.random() < 0.015) {
+            if (pRoom === 'lobby') {
+              const rx = 180 + Math.random() * 840;
+              const ry = 360 + Math.random() * 380;
+              if (!lIsBlocked(rx, ry, 'lobby')) {
+                nextTargetX = rx;
+                nextTargetY = ry;
+              }
+            } else if (lGameState.quizPhase === 'question') {
+              const pickA = Math.random() < 0.55;
+              nextTargetX = pickA ? 140 + Math.random() * 360 : 680 + Math.random() * 360;
+              nextTargetY = 300 + Math.random() * 380;
             }
           }
+        }
+        // 3) 다른 실제 단원(원격 플레이어): 115ms 패킷 사이를 균일하게 메우는 60fps 부드러운 보간 (dt * 10)
+        else if (p.netX !== undefined && p.netY !== undefined) {
+          const dx = p.netX - p.x;
+          const dy = p.netY - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0.5) {
+            stateChanged = true;
+            if (pRoom !== 'lobby') quizMoved = true;
+            const alpha = Math.min(1, dt * 10);
+            let remoteDir = p.dir || 'down';
+            if (dist > 8) {
+              if (Math.abs(dx) >= Math.abs(dy) * 0.85) {
+                remoteDir = dx > 0 ? 'right' : 'left';
+              } else {
+                remoteDir = dy > 0 ? 'down' : 'up';
+              }
+            }
+            return {
+              ...p,
+              x: dist > 180 ? p.netX : p.x + dx * alpha,
+              y: dist > 180 ? p.netY : p.y + dy * alpha,
+              dir: remoteDir,
+              isMoving: dist > 1.5
+            };
+          }
+          if (p.isMoving) {
+            stateChanged = true;
+            return { ...p, isMoving: false };
+          }
+          return p;
+        }
 
-          // 로비에서 열린 퀴즈방 출입문 포털에 도달했는지 체크 (본인만 해당 방으로 입장!)
+        if (vx === 0 && vy === 0) {
+          if (p.isMoving || p.targetX !== nextTargetX) {
+            stateChanged = true;
+            const stopped = { ...p, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
+            if (p.id === lMyId) {
+              stoppedMe = stopped;
+            } else if (p.isBot && lBotsEnabled) {
+              stoppedBots.push(stopped);
+            }
+            return stopped;
+          }
+          return p;
+        }
+
+        stateChanged = true;
+        if (pRoom !== 'lobby') quizMoved = true;
+        let nx = p.x + vx * dt;
+        let ny = p.y + vy * dt;
+
+        // 충돌 체크 (X축, Y축 슬라이딩 처리)
+        if (lIsBlocked(nx, ny, pRoom)) {
+          if (!lIsBlocked(nx, p.y, pRoom)) {
+            ny = p.y;
+          } else if (!lIsBlocked(p.x, ny, pRoom)) {
+            nx = p.x;
+          } else {
+            nx = p.x;
+            ny = p.y;
+            nextTargetX = null;
+            nextTargetY = null;
+          }
+        }
+
+        // 바라보는 방향 계산 (충돌 슬라이딩 후 실제 이동량 기준, 좌우 이동 우선 보정)
+        const adx = nx - p.x;
+        const ady = ny - p.y;
+        let dir = p.dir || 'down';
+        if (Math.abs(adx) > 0.01 || Math.abs(ady) > 0.01) {
+          if (Math.abs(adx) >= Math.abs(ady) * 0.85) {
+            dir = adx > 0 ? 'right' : 'left';
+          } else {
+            dir = ady > 0 ? 'down' : 'up';
+          }
+        } else if (Math.abs(vx) > 0.01 || Math.abs(vy) > 0.01) {
+          if (Math.abs(vx) >= Math.abs(vy) * 0.85) {
+            dir = vx > 0 ? 'right' : 'left';
+          } else {
+            dir = vy > 0 ? 'down' : 'up';
+          }
+        }
+
+        // 로비에서 열린 퀴즈방 출입문 포털에 도달했는지 체크 (본인만 해당 방으로 입장!)
+        if (
+          p.id === lMyId &&
+          p.status === 'alive' &&
+          pRoom === 'lobby' &&
+          lGameState.openRoom !== 'none' &&
+          !enteringPortalRef.current
+        ) {
+          const openPortal = PORTALS[lGameState.openRoom];
           if (
-            p.id === lMyId &&
-            p.status === 'alive' &&
-            pRoom === 'lobby' &&
-            lGameState.openRoom !== 'none' &&
-            !enteringPortalRef.current
+            openPortal &&
+            Math.hypot(nx - openPortal.entryX, ny - openPortal.entryY) < 42
           ) {
-            const openPortal = PORTALS[lGameState.openRoom];
-            if (
-              openPortal &&
-              Math.hypot(nx - openPortal.entryX, ny - openPortal.entryY) < 42
-            ) {
-              enteringPortalRef.current = true;
-              const targetRoomKey = lGameState.openRoom;
-              setTimeout(() => {
-                lEnterRoom(targetRoomKey);
-                setTimeout(() => { enteringPortalRef.current = false; }, 600);
-              }, 50);
-            }
+            enteringPortalRef.current = true;
+            const targetRoomKey = lGameState.openRoom;
+            setTimeout(() => {
+              lEnterRoom(targetRoomKey);
+              setTimeout(() => { enteringPortalRef.current = false; }, 600);
+            }, 50);
           }
+        }
 
-          const selectedChoice =
-            p.status === 'alive' && pRoom !== 'lobby'
-              ? nx < 580
-                ? 'A'
-                : nx > 620
-                ? 'B'
-                : null
-              : null;
+        const selectedChoice =
+          p.status === 'alive' && pRoom !== 'lobby'
+            ? nx < 580
+              ? 'A'
+              : nx > 620
+              ? 'B'
+              : null
+            : null;
+        if (p.id === lMyId && selectedChoice !== p.selectedChoice) {
+          myChoiceChanged = true;
+        }
 
-          return {
-            ...p,
-            x: nx,
-            y: ny,
-            dir,
-            isMoving: true,
-            targetX: nextTargetX,
-            targetY: nextTargetY,
-            selectedChoice
-          };
-        });
+        return {
+          ...p,
+          x: nx,
+          y: ny,
+          dir,
+          isMoving: true,
+          targetX: nextTargetX,
+          targetY: nextTargetY,
+          selectedChoice
+        };
+      });
 
-        if (stateChanged) {
+      if (stateChanged) {
+        playersRef.current = nextPlayers;
+        if (stoppedMe) {
+          lSyncPlayer(stoppedMe, true);
+        } else {
           const me = nextPlayers.find((p) => p.id === lMyId);
           if (me && me.isMoving) {
             lSyncPlayer(me);
           }
-          return nextPlayers;
         }
-        return prevPlayers;
+        // AI 봇 이동 좌표는 소환한 어드민 창에서만 350ms 간격(또는 정지 즉시)으로 일괄 RTDB 동기화 (시크릿창/스크린 동기화)
+        const shouldFlushBots =
+          lBotsEnabled &&
+          lViewMode === 'admin' &&
+          db &&
+          user &&
+          (!lGameState.botHostSessionId || lGameState.botHostSessionId === sessionIdRef.current) &&
+          (stoppedBots.length > 0 || now - lastBotSyncTimeRef.current >= 350);
+        if (shouldFlushBots) {
+          const botBatch = {};
+          stoppedBots.forEach((b) => {
+            if (b.id) {
+              botBatch[`${b.id}/x`] = Math.round(b.x);
+              botBatch[`${b.id}/y`] = Math.round(b.y);
+              botBatch[`${b.id}/dir`] = b.dir || 'down';
+              botBatch[`${b.id}/isMoving`] = false;
+              botBatch[`${b.id}/lastActive`] = Date.now();
+            }
+          });
+          if (now - lastBotSyncTimeRef.current >= 350) {
+            nextPlayers.forEach((p) => {
+              if (p.isBot && p.id && p.isMoving) {
+                botBatch[`${p.id}/x`] = Math.round(p.x);
+                botBatch[`${p.id}/y`] = Math.round(p.y);
+                botBatch[`${p.id}/dir`] = p.dir || 'down';
+                botBatch[`${p.id}/isMoving`] = true;
+                botBatch[`${p.id}/lastActive`] = Date.now();
+              }
+            });
+            lastBotSyncTimeRef.current = now;
+          }
+          if (Object.keys(botBatch).length > 0) {
+            update(ref(db, 'hanwoori_party_players'), botBatch).catch(() => {});
+          }
+        }
+        if (myChoiceChanged || (quizMoved && now - lastUiSyncTimeRef.current >= 300)) {
+          lastUiSyncTimeRef.current = now;
+          setPlayers(nextPlayers);
+        }
+      }
+
+      // 캔버스 렌더용 최신 활성 플레이어 목록 계산 (playersRef 직접 사용)
+      const activeMap = new Map();
+      playersRef.current.forEach((p) => {
+        if (p.isBot && !lBotsEnabled) return;
+        if (!p.nickname) return;
+        if (p.id === lMyId && !lHasJoined && lViewMode === 'player') return;
+        const ex = activeMap.get(p.nickname);
+        if (!ex || (p.lastActive || 0) > (ex.lastActive || 0)) {
+          activeMap.set(p.nickname, p);
+        }
       });
+      const liveActivePlayers = Array.from(activeMap.values());
 
       // ==========================================
       // CANVAS RENDERING PIPELINE (현재 보고 있는 방 기준 렌더링)
@@ -3453,7 +3695,7 @@ export default function App() {
           ctx.translate(-camX, -camY);
         }
 
-        const visiblePlayers = lActivePlayers.filter((p) => (p.room || 'lobby') === lViewRoom);
+        const visiblePlayers = liveActivePlayers.filter((p) => (p.room || 'lobby') === lViewRoom);
 
         if (lViewRoom === 'lobby') {
           // 1) 음악실 바닥 & 벽면 & 포털 렌더링
@@ -3533,6 +3775,7 @@ export default function App() {
       setQuestionDuration(nextDur);
       nextPatch.currentQuizId = firstRoomQuiz.id;
       nextPatch.quizPhase = 'waiting';
+      nextPatch.revealedAnswer = '';
       nextPatch.timer = nextDur;
       nextPatch.maxTimer = nextDur;
       nextPatch.timerPaused = false;
@@ -3561,6 +3804,7 @@ export default function App() {
       openRoom: roomKey,
       quizPhase: 'waiting',
       currentQuizId: firstRoomQuiz.id,
+      revealedAnswer: '',
       timer: nextDur,
       maxTimer: nextDur,
       timerPaused: false,
@@ -3587,14 +3831,14 @@ export default function App() {
     }));
     manualFallTokensRef.current = {};
     setWinnerOverlayDismissed(false);
-    setPlayers(entered);
+    commitPlayers(entered);
     if (viewMode === 'admin' && broadcastRef.current) {
       broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: entered });
     }
     if (db && user) {
       const batchPatch = {};
       entered.forEach((p) => {
-        if (!p.isBot && p.id) {
+        if ((!p.isBot || gameStateRef.current.botsEnabled) && p.id) {
           batchPatch[`${p.id}/room`] = roomKey;
           batchPatch[`${p.id}/roomUpdateId`] = roomUpdateId;
           batchPatch[`${p.id}/status`] = 'alive';
@@ -3631,6 +3875,7 @@ export default function App() {
     broadcastState({
       currentQuizId: targetQuiz.id,
       quizPhase: 'question',
+      revealedAnswer: '',
       timer: duration,
       maxTimer: duration,
       timerPaused: false,
@@ -3640,7 +3885,7 @@ export default function App() {
 
     // AI 봇들이 문제 시작과 함께 해당 방의 A 또는 B 구역으로 이동하도록 타겟 부여 + cheering 잔여 상태 정리
     const cheeringResetBatch = {};
-    setPlayers((prev) =>
+    commitPlayers((prev) =>
       prev.map((p) => {
         if ((p.room || 'lobby') !== targetQuiz.room) return p;
         const normalizedStatus = p.status === 'cheering' ? 'alive' : p.status;
@@ -3711,14 +3956,14 @@ export default function App() {
       targetX: null,
       targetY: null
     }));
-    setPlayers(revived);
+    commitPlayers(revived);
     if (viewMode === 'admin' && broadcastRef.current) {
       broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: revived });
     }
     if (db && user) {
       const reviveBatch = {};
       revived.forEach((p) => {
-        if (!p.isBot && p.id && p.nickname) {
+        if ((!p.isBot || gameStateRef.current.botsEnabled) && p.id && p.nickname) {
           reviveBatch[`${p.id}/status`] = 'alive';
           reviveBatch[`${p.id}/fallProgress`] = 0;
           reviveBatch[`${p.id}/selectedChoice`] = null;
@@ -3734,6 +3979,7 @@ export default function App() {
     }
     broadcastState({
       quizPhase: 'waiting',
+      revealedAnswer: '',
       timerPaused: false,
       trapdoorOpen: false,
       trapdoorProgress: 0
@@ -3754,11 +4000,11 @@ export default function App() {
           ? { ...p, status: 'falling', fallProgress: 0.05, emote: '😱', isMoving: false, targetX: null, targetY: null }
           : p
       );
-      setPlayers(fallingList);
+      commitPlayers(fallingList);
       if (viewMode === 'admin' && broadcastRef.current) {
         broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: fallingList });
       }
-      if (!target.isBot) {
+      if (!target.isBot || gameStateRef.current.botsEnabled) {
         syncPlayerFieldsToRtdb(targetPlayerId, { status: 'falling', fallProgress: 0.05 });
       }
       // 2.2초 후 귀신(관전자)으로 전환
@@ -3769,11 +4015,11 @@ export default function App() {
             ? { ...item, status: 'spectator', fallProgress: 1, isMoving: false, selectedChoice: null, emote: null }
             : item
         );
-        setPlayers(ghostList);
+        commitPlayers(ghostList);
         if (viewMode === 'admin' && broadcastRef.current) {
           broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: ghostList });
         }
-        if (!target.isBot) {
+        if (!target.isBot || gameStateRef.current.botsEnabled) {
           syncPlayerFieldsToRtdb(targetPlayerId, { status: 'spectator', fallProgress: 1, selectedChoice: null });
         }
       }, 2200);
@@ -3785,11 +4031,11 @@ export default function App() {
           ? { ...p, status: 'alive', fallProgress: 0, emote: '✨', x: 600, y: 480 }
           : p
       );
-      setPlayers(revivedList);
+      commitPlayers(revivedList);
       if (viewMode === 'admin' && broadcastRef.current) {
         broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: revivedList });
       }
-      if (!target.isBot) {
+      if (!target.isBot || gameStateRef.current.botsEnabled) {
         syncPlayerFieldsToRtdb(targetPlayerId, { status: 'alive', fallProgress: 0, x: 600, y: 480 });
       }
     }
@@ -3798,7 +4044,7 @@ export default function App() {
   // 사회자 개별 단원 점수 수정 (직접 입력 또는 +/- 증감) & RTDB 즉시 반영
   const handleUpdatePlayerScore = (targetPlayerId, nextScore) => {
     const safeScore = Math.max(0, Math.round(Number(nextScore) || 0));
-    setPlayers((prev) =>
+    commitPlayers((prev) =>
       prev.map((p) => (p.id === targetPlayerId ? { ...p, score: safeScore } : p))
     );
     if (db && user) {
@@ -3808,12 +4054,39 @@ export default function App() {
     }
   };
 
-  // 사회자 개별 단원 강제 퇴장 (접속 목록에서 제거)
+  // 사회자 개별 단원 강제 로그아웃 & 퇴장 (유령/고착 세션 + 실제 접속중인 단원까지 즉시 로그아웃)
   const handleKickPlayer = (targetPlayerId, nickname) => {
-    if (!window.confirm(`[${nickname}] 단원을 현재 대기실 목록에서 내보낼까요?`)) return;
-    setPlayers((prev) => prev.filter((p) => p.id !== targetPlayerId));
+    if (!window.confirm(`[${nickname}] 단원을 강제 로그아웃시키고 접속 목록에서 제거할까요?`)) return;
+    soundFX.playSelect();
+
+    const targetObj = playersRef.current.find((p) => p.id === targetPlayerId);
+    const keysToDelete = new Set([targetPlayerId]);
+    if (targetObj?.rtdbKey) keysToDelete.add(targetObj.rtdbKey);
+
+    for (const [docId, rp] of remotePlayersMapRef.current.entries()) {
+      if (rp.id === targetPlayerId || (nickname && rp.nickname === nickname)) {
+        keysToDelete.add(docId);
+        if (rp.id) keysToDelete.add(rp.id);
+        remotePlayersMapRef.current.delete(docId);
+      }
+    }
+
+    commitPlayers((prev) =>
+      prev.filter((p) => p.id !== targetPlayerId && (!nickname || p.nickname !== nickname))
+    );
+
     if (db && user) {
-      remove(ref(db, `hanwoori_party_players/${targetPlayerId}`)).catch(() => {});
+      const deleteBatch = {};
+      keysToDelete.forEach((k) => {
+        if (k) deleteBatch[k] = null;
+      });
+      if (Object.keys(deleteBatch).length > 0) {
+        update(ref(db, 'hanwoori_party_players'), deleteBatch).catch(() => {});
+      }
+      remove(ref(db, `hanwoori_party_presence/${targetPlayerId}`)).catch(() => {});
+      if (!targetObj?.isBot) {
+        set(ref(db, `hanwoori_party/kicks/${targetPlayerId}`), Date.now()).catch(() => {});
+      }
     }
   };
 
@@ -3821,26 +4094,36 @@ export default function App() {
   const handleResetAllScores = () => {
     if (!window.confirm('현재 모든 참가자의 점수를 0점으로 초기화할까요?')) return;
     soundFX.playSelect();
-    setPlayers((prev) => {
+    const batch = {};
+    commitPlayers((prev) => {
       prev.forEach((p) => {
-        if (db && user && !p.isBot) {
-          update(ref(db, `hanwoori_party_players/${p.id}`), {
-            score: 0,
-            correctCount: 0
-          }).catch((err) => console.warn('Score reset error:', err));
+        if (!p.isBot && p.id) {
+          batch[`${p.id}/score`] = 0;
+          batch[`${p.id}/correctCount`] = 0;
         }
       });
       return prev.map((p) => ({ ...p, score: 0, correctCount: 0 }));
     });
+    if (db && user && Object.keys(batch).length > 0) {
+      update(ref(db, 'hanwoori_party_players'), batch).catch((err) =>
+        console.warn('Score reset error:', err)
+      );
+    }
   };
 
-  // 현재 문제의 정답(A/B) 즉시 변경 (예: 김다솔 문제에서 사회자가 A/B 정답을 실시간으로 바꿀 때 유용)
+  // 현재 문제의 정답(A/B) 즉시 변경 (RTDB 실시간 동기화로 모든 단원/스크린 화면에 즉시 반영)
   const handleToggleCurrentQuizAnswer = () => {
     if (!currentQuiz) return;
+    soundFX.playSelect();
     const nextAns = currentQuiz.answer === 'A' ? 'B' : 'A';
-    setQuizzes((prev) =>
-      prev.map((q) => (q.id === currentQuiz.id ? { ...q, answer: nextAns } : q))
-    );
+    broadcastState((prev) => ({
+      ...prev,
+      quizAnswerOverrides: {
+        ...(prev.quizAnswerOverrides || {}),
+        [currentQuiz.id]: nextAns
+      },
+      ...(prev.quizPhase === 'revealed' ? { revealedAnswer: nextAns } : {})
+    }));
   };
 
   // 게임 종료 후 음악실 로비로 전원 복귀
@@ -3858,6 +4141,7 @@ export default function App() {
       activeRoom: 'lobby',
       openRoom: 'none',
       quizPhase: 'waiting',
+      revealedAnswer: '',
       timerPaused: false,
       trapdoorOpen: false,
       trapdoorProgress: 0
@@ -3880,14 +4164,14 @@ export default function App() {
       y: 440 + Math.floor(idx / 6) * 95,
       lastActive: moveTs
     }));
-    setPlayers(lobbyPlayers);
+    commitPlayers(lobbyPlayers);
     if (viewMode === 'admin' && broadcastRef.current) {
       broadcastRef.current.postMessage({ type: 'SYNC_ALL_PLAYERS', payload: lobbyPlayers });
     }
     if (db && user) {
       const batchPatch = {};
       lobbyPlayers.forEach((p) => {
-        if (!p.isBot && p.id) {
+        if ((!p.isBot || gameStateRef.current.botsEnabled) && p.id) {
           batchPatch[`${p.id}/room`] = 'lobby';
           batchPatch[`${p.id}/roomUpdateId`] = roomUpdateId;
           batchPatch[`${p.id}/status`] = 'alive';
@@ -3916,7 +4200,10 @@ export default function App() {
       id: 'q_' + Date.now(),
       melodyId: newQuizForm.room === 'music' ? 'good_day' : undefined
     };
-    setQuizzes((prev) => [...prev, created]);
+    broadcastState((prev) => ({
+      ...prev,
+      customQuizzes: [...(prev.customQuizzes || []), created]
+    }));
     setNewQuizForm({
       room: 'music',
       title: '',
@@ -4061,13 +4348,28 @@ export default function App() {
               </button>
             </>
           )}
-          <button
-            onClick={() => setShowLeaderboardModal(true)}
-            className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-300 text-xs font-semibold flex items-center gap-1"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            <span>순위표</span>
-          </button>
+            {(viewMode === 'screen' && !isAdminSession) && (
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 font-bold">
+                📺 행사장 대형 스크린
+              </span>
+            )}
+            <button
+              onClick={() => setShowLeaderboardModal(true)}
+              className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-amber-300 text-xs font-semibold flex items-center gap-1"
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span>순위표</span>
+            </button>
+            {(viewMode === 'screen' && !isAdminSession) && (
+              <button
+                type="button"
+                onClick={() => setViewMode('player')}
+                className="px-2 py-1.5 rounded-lg bg-stone-800/80 hover:bg-stone-700 border border-stone-700 text-stone-300 text-[11px] font-semibold"
+                title="단원 로그인 화면으로 돌아가기"
+              >
+                로그인
+              </button>
+            )}
           <button
             onClick={() => {
               soundFX.muted = !soundMuted;
@@ -4319,9 +4621,9 @@ export default function App() {
           )}
 
           {/* ==========================================
-              BOTTOM COMPACT BAR (터치 이동 시 D-Pad 제거로 맵 공간 극대화 + 빠른 이동 & 감정표현)
+              BOTTOM COMPACT BAR (참가자 본인 입장 후에만 표시 — 관리자 미리보기에서는 숨김)
           ========================================== */}
-          {viewMode === 'player' && (
+          {viewMode === 'player' && hasJoined && (
             <div className="w-full max-w-[1100px] mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5 bg-stone-900/90 border border-stone-800 p-2.5 sm:p-3 rounded-2xl">
 
               {/* 2) 로비 포털 원클릭 이동 & 감정표현 버튼 */}
@@ -4438,8 +4740,42 @@ export default function App() {
               </div>
             </div>
 
-            {/* 1. 어드민 화면 전환 및 퀴즈방 문 열기 */}
+            {/* 1. 어드민 화면 전환, 행사장 스크린 새창 열기 및 퀴즈방 문 열기 */}
             <div className="bg-stone-950/80 p-3.5 rounded-xl border border-stone-800 space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-800/80">
+                <span className="text-[11px] font-bold text-sky-300">
+                  📺 행사장 대형 스크린 (비로그인 송출용)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const screenUrl = `${window.location.origin}${window.location.pathname}?mode=screen`;
+                      window.open(screenUrl, '_blank', 'noopener');
+                    }}
+                    className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-[10px] font-bold"
+                  >
+                    새 창 열기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const screenUrl = `${window.location.origin}${window.location.pathname}?mode=screen`;
+                      if (navigator.clipboard?.writeText) {
+                        navigator.clipboard.writeText(screenUrl).then(
+                          () => alert(`행사장 스크린 주소를 복사했습니다!\n프로젝터 PC 브라우저에 붙여넣기 하세요:\n${screenUrl}`),
+                          () => window.prompt('행사장 스크린 전용 주소를 복사하세요:', screenUrl)
+                        );
+                      } else {
+                        window.prompt('행사장 스크린 전용 주소를 복사하세요:', screenUrl);
+                      }
+                    }}
+                    className="px-2 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 text-[10px] font-bold"
+                  >
+                    주소 복사
+                  </button>
+                </div>
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
                   <Eye className="w-4 h-4" /> 어드민 화면 전환 (내 화면만 이동)
@@ -4588,6 +4924,7 @@ export default function App() {
                   broadcastState({
                     currentQuizId: nextId,
                     quizPhase: 'waiting',
+                    revealedAnswer: '',
                     timer: nextDur,
                     maxTimer: nextDur,
                     timerPaused: false,
@@ -4743,6 +5080,7 @@ export default function App() {
                     soundFX.playSelect();
                     broadcastState({
                       quizPhase: 'waiting',
+                      revealedAnswer: '',
                       timer: questionDuration,
                       maxTimer: questionDuration,
                       timerPaused: false,
@@ -4787,6 +5125,12 @@ export default function App() {
                       className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 text-xs"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
+                        <span
+                          title={presenceMap[p.id] ? '실시간 연결중' : '미접속/대기(종료됨)'}
+                          className="text-[9px] shrink-0"
+                        >
+                          {p.isBot ? '🤖' : presenceMap[p.id] ? '🟢' : '⚪'}
+                        </span>
                         <span className="font-bold text-stone-200 truncate">
                           {p.status === 'spectator' ? `👻 ${p.nickname}` : p.nickname}
                         </span>
@@ -4833,10 +5177,10 @@ export default function App() {
                         {p.id !== myId && (
                           <button
                             onClick={() => handleKickPlayer(p.id, p.nickname)}
-                            className="px-1.5 py-1 rounded-md bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-rose-300 text-[10px] font-bold transition"
-                            title="대기실에서 내보내기"
+                            className="px-2 py-1 rounded-md bg-stone-800 hover:bg-rose-900/60 text-stone-300 hover:text-rose-200 border border-stone-700 text-[10px] font-bold transition"
+                            title="해당 단원을 강제 로그아웃시키고 목록에서 제거합니다"
                           >
-                            ✕
+                            강제 로그아웃
                           </button>
                         )}
                       </div>
@@ -4854,20 +5198,50 @@ export default function App() {
                 </h3>
                 <button
                   onClick={() => {
-                    setBotsEnabled((prevEnabled) => {
-                      const next = !prevEnabled;
-                      if (next) {
-                        setPlayers((curr) => {
-                          const bots = createInitialBots(adminViewRoom);
-                          const map = new Map(curr.map((p) => [p.id, p]));
-                          bots.forEach((b) => map.set(b.id, b));
-                          return Array.from(map.values());
+                    const next = !botsEnabled;
+                    soundFX.playSelect();
+                    if (next) {
+                      const bots = createInitialBots(adminViewRoom).map((b) => ({
+                        ...b,
+                        lastActive: Date.now()
+                      }));
+                      broadcastState({ botsEnabled: true, botHostSessionId: sessionIdRef.current });
+                      commitPlayers((curr) => {
+                        const map = new Map(curr.map((p) => [p.id, p]));
+                        bots.forEach((b) => {
+                          remotePlayersMapRef.current.set(b.id, b);
+                          map.set(b.id, b);
                         });
-                      } else {
-                        setPlayers((curr) => curr.filter((p) => !p.isBot));
+                        return Array.from(map.values());
+                      });
+                      if (db && user) {
+                        const botBatch = {};
+                        bots.forEach((b) => {
+                          botBatch[b.id] = b;
+                        });
+                        update(ref(db, 'hanwoori_party_players'), botBatch).catch((err) =>
+                          console.warn('Bot spawn RTDB error:', err)
+                        );
                       }
-                      return next;
-                    });
+                    } else {
+                      broadcastState({ botsEnabled: false, botHostSessionId: '' });
+                      const deleteBatch = {};
+                      for (const [docId, rp] of remotePlayersMapRef.current.entries()) {
+                        if (rp.isBot || docId.startsWith('bot_')) {
+                          deleteBatch[docId] = null;
+                          remotePlayersMapRef.current.delete(docId);
+                        }
+                      }
+                      playersRef.current.forEach((p) => {
+                        if (p.isBot && p.id) deleteBatch[p.id] = null;
+                      });
+                      commitPlayers((curr) => curr.filter((p) => !p.isBot));
+                      if (db && user && Object.keys(deleteBatch).length > 0) {
+                        update(ref(db, 'hanwoori_party_players'), deleteBatch).catch((err) =>
+                          console.warn('Bot remove RTDB error:', err)
+                        );
+                      }
+                    }
                   }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
                     botsEnabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-stone-800 text-stone-400'
@@ -4959,9 +5333,9 @@ export default function App() {
       </main>
 
       {/* ==========================================
-          MODAL 0: 본인 이름-휴대폰 뒷번호 파티 로그인 모달 (참가자 모드일 때만 표시)
+          MODAL 0: 본인 이름-휴대폰 뒷번호 파티 로그인 모달 (관리자 프리뷰/스크린 제외)
       ========================================== */}
-      {!hasJoined && viewMode === 'player' && (
+      {!isAdminSession && !hasJoined && viewMode === 'player' && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-stone-900 border-2 border-amber-500/50 rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl relative">
             <div className="text-center space-y-2">
@@ -5092,6 +5466,15 @@ export default function App() {
               >
                 🎹 파티 입장하기
               </button>
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('screen')}
+                  className="text-[11px] text-stone-500 hover:text-sky-300 underline transition"
+                >
+                  📺 행사장 대형 스크린(프로젝터) 화면으로 전환 →
+                </button>
+              </div>
             </form>
           </div>
         </div>
