@@ -2348,8 +2348,8 @@ export default function App() {
     if (!force && now - lastPlayerSyncTimeRef.current < 115) {
       return;
     }
-    const rx = Math.round(playerData.x ?? 0);
-    const ry = Math.round(playerData.y ?? 0);
+    const rx = Number.isFinite(playerData.x) ? Math.round(playerData.x) : 580;
+    const ry = Number.isFinite(playerData.y) ? Math.round(playerData.y) : 650;
 
     if (!includeServerFields) {
       const moveKey = `${rx},${ry},${playerData.dir || 'down'},${Boolean(playerData.isMoving)},${playerData.selectedChoice ?? ''},${playerData.emote ?? ''}`;
@@ -2461,8 +2461,8 @@ export default function App() {
             roomUpdateId: shouldAdoptRemoteRoom ? (rp.roomUpdateId || current.roomUpdateId) : current.roomUpdateId,
             x: shouldAdoptRemoteRoom ? rpX : curX,
             y: shouldAdoptRemoteRoom ? rpY : curY,
-            targetX: shouldAdoptRemoteRoom ? null : current.targetX,
-            targetY: shouldAdoptRemoteRoom ? null : current.targetY,
+            targetX: shouldAdoptRemoteRoom ? null : (Number.isFinite(current.targetX) ? current.targetX : null),
+            targetY: shouldAdoptRemoteRoom ? null : (Number.isFinite(current.targetY) ? current.targetY : null),
             selectedChoice: resolvedRoom === 'lobby' ? null : (shouldAdoptRemoteRoom ? (rp.selectedChoice ?? null) : current.selectedChoice),
             score: rp.score !== undefined ? rp.score : (current.score ?? 0),
             wins: rp.wins !== undefined ? rp.wins : (current.wins ?? 0),
@@ -2488,6 +2488,8 @@ export default function App() {
               room: rRoom,
               status: rStatus,
               fallProgress: rStatus === 'alive' ? 0 : (rp.fallProgress ?? 0),
+              targetX: Number.isFinite(rp.targetX) ? rp.targetX : null,
+              targetY: Number.isFinite(rp.targetY) ? rp.targetY : null,
               x: sameRoomAsPrev && Number.isFinite(prevRemote.x) ? prevRemote.x : safeRpX,
               y: sameRoomAsPrev && Number.isFinite(prevRemote.y) ? prevRemote.y : safeRpY,
               netX: safeRpX,
@@ -3002,11 +3004,16 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     const { x: camX, y: camY, zoom } = cameraRef.current;
+    const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+    const safeCamX = Number.isFinite(camX) ? camX : 0;
+    const safeCamY = Number.isFinite(camY) ? camY : 0;
     const canvasX = ((e.clientX - rect.left) / rect.width) * canvas.width;
     const canvasY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    const rawX = camX + canvasX / zoom;
-    const rawY = camY + canvasY / zoom;
+    const rawX = safeCamX + canvasX / safeZoom;
+    const rawY = safeCamY + canvasY / safeZoom;
+    if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return;
     const targetX = Math.max(60, Math.min(MAP_WIDTH - 60, rawX));
     const targetY = Math.max(250, Math.min(MAP_HEIGHT - 35, rawY));
 
@@ -3456,7 +3463,8 @@ export default function App() {
         handlePlayerEnterRoom: lEnterRoom
       } = loopStateRef.current;
 
-      const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+      const rawDt = (now - lastTimestamp) / 1000;
+      const dt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(0.05, rawDt) : 0.016;
       lastTimestamp = now;
       animTimeRef.current += dt;
       const time = animTimeRef.current;
@@ -3514,8 +3522,10 @@ export default function App() {
 
         let vx = 0;
         let vy = 0;
-        let nextTargetX = p.targetX;
-        let nextTargetY = p.targetY;
+        const curX = Number.isFinite(p.x) ? p.x : 580;
+        const curY = Number.isFinite(p.y) ? p.y : 650;
+        let nextTargetX = Number.isFinite(p.targetX) ? p.targetX : null;
+        let nextTargetY = Number.isFinite(p.targetY) ? p.targetY : null;
 
         // 1) 내 캐릭터 조작 처리
         if (p.id === lMyId) {
@@ -3528,14 +3538,14 @@ export default function App() {
             const len = Math.hypot(manualDx, manualDy) || 1;
             vx = (manualDx / len) * 210;
             vy = (manualDy / len) * 210;
-          } else if (nextTargetX !== null && nextTargetY !== null) {
-            const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
-            if (dist < 8) {
+          } else if (Number.isFinite(nextTargetX) && Number.isFinite(nextTargetY)) {
+            const dist = Math.hypot(nextTargetX - curX, nextTargetY - curY);
+            if (!Number.isFinite(dist) || dist < 8) {
               nextTargetX = null;
               nextTargetY = null;
             } else {
-              vx = ((nextTargetX - p.x) / dist) * 220;
-              vy = ((nextTargetY - p.y) / dist) * 220;
+              vx = ((nextTargetX - curX) / dist) * 220;
+              vy = ((nextTargetY - curY) / dist) * 220;
             }
           }
         }
@@ -3546,14 +3556,14 @@ export default function App() {
           lViewMode === 'admin' &&
           (!lGameState.botHostSessionId || lGameState.botHostSessionId === sessionIdRef.current)
         ) {
-          if (nextTargetX !== null && nextTargetY !== null) {
-            const dist = Math.hypot(nextTargetX - p.x, nextTargetY - p.y);
-            if (dist < 10) {
+          if (Number.isFinite(nextTargetX) && Number.isFinite(nextTargetY)) {
+            const dist = Math.hypot(nextTargetX - curX, nextTargetY - curY);
+            if (!Number.isFinite(dist) || dist < 10) {
               nextTargetX = null;
               nextTargetY = null;
             } else {
-              vx = ((nextTargetX - p.x) / dist) * 145;
-              vy = ((nextTargetY - p.y) / dist) * 145;
+              vx = ((nextTargetX - curX) / dist) * 145;
+              vy = ((nextTargetY - curY) / dist) * 145;
             }
           } else if (Math.random() < 0.015) {
             if (pRoom === 'lobby') {
@@ -3571,11 +3581,11 @@ export default function App() {
           }
         }
         // 3) 다른 실제 단원(원격 플레이어): 115ms 패킷 사이를 균일하게 메우는 60fps 부드러운 보간 (dt * 10)
-        else if (p.netX !== undefined && p.netY !== undefined) {
-          const dx = p.netX - p.x;
-          const dy = p.netY - p.y;
+        else if (Number.isFinite(p.netX) && Number.isFinite(p.netY)) {
+          const dx = p.netX - curX;
+          const dy = p.netY - curY;
           const dist = Math.hypot(dx, dy);
-          if (dist > 0.5) {
+          if (Number.isFinite(dist) && dist > 0.5) {
             stateChanged = true;
             if (pRoom !== 'lobby') quizMoved = true;
             const alpha = Math.min(1, dt * 10);
@@ -3589,8 +3599,8 @@ export default function App() {
             }
             return {
               ...p,
-              x: dist > 180 ? p.netX : p.x + dx * alpha,
-              y: dist > 180 ? p.netY : p.y + dy * alpha,
+              x: dist > 180 ? p.netX : curX + dx * alpha,
+              y: dist > 180 ? p.netY : curY + dy * alpha,
               dir: remoteDir,
               isMoving: dist > 1.5
             };
@@ -3603,9 +3613,9 @@ export default function App() {
         }
 
         if (vx === 0 && vy === 0) {
-          if (p.isMoving || p.targetX !== nextTargetX) {
+          if (p.isMoving || (p.targetX ?? null) !== nextTargetX || (p.targetY ?? null) !== nextTargetY || curX !== p.x || curY !== p.y) {
             stateChanged = true;
-            const stopped = { ...p, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
+            const stopped = { ...p, x: curX, y: curY, isMoving: false, targetX: nextTargetX, targetY: nextTargetY };
             if (p.id === lMyId) {
               stoppedMe = stopped;
             } else if (p.isBot && lBotsEnabled) {
@@ -3618,26 +3628,30 @@ export default function App() {
 
         stateChanged = true;
         if (pRoom !== 'lobby') quizMoved = true;
-        let nx = p.x + vx * dt;
-        let ny = p.y + vy * dt;
+        let nx = curX + vx * dt;
+        let ny = curY + vy * dt;
+        if (!Number.isFinite(nx) || !Number.isFinite(ny)) {
+          nx = curX;
+          ny = curY;
+        }
 
         // 충돌 체크 (X축, Y축 슬라이딩 처리)
         if (lIsBlocked(nx, ny, pRoom)) {
-          if (!lIsBlocked(nx, p.y, pRoom)) {
-            ny = p.y;
-          } else if (!lIsBlocked(p.x, ny, pRoom)) {
-            nx = p.x;
+          if (!lIsBlocked(nx, curY, pRoom)) {
+            ny = curY;
+          } else if (!lIsBlocked(curX, ny, pRoom)) {
+            nx = curX;
           } else {
-            nx = p.x;
-            ny = p.y;
+            nx = curX;
+            ny = curY;
             nextTargetX = null;
             nextTargetY = null;
           }
         }
 
         // 바라보는 방향 계산 (충돌 슬라이딩 후 실제 이동량 기준, 좌우 이동 우선 보정)
-        const adx = nx - p.x;
-        const ady = ny - p.y;
+        const adx = nx - curX;
+        const ady = ny - curY;
         let dir = p.dir || 'down';
         if (Math.abs(adx) > 0.01 || Math.abs(ady) > 0.01) {
           if (Math.abs(adx) >= Math.abs(ady) * 0.85) {
