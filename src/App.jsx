@@ -82,6 +82,17 @@ const OFFICIAL_MEMBERS = [
   { no: 17, name: '이민우', shortName: '민우', phone: '4637', avatarId: 'minseok', isAdmin: false },
   { no: 18, name: '이대건', shortName: '대건', phone: '0222', avatarId: 'hyuno', isAdmin: false },
   { no: 19, name: '이상언', shortName: '상언', phone: '4015', avatarId: 'dowon', isAdmin: false },
+  { no: 20, name: '여승진', shortName: '승진', phone: '0000', avatarId: 'dowon', isAdmin: false },
+  { no: 21, name: '김찬호', shortName: '찬호', phone: '0000', avatarId: 'minseok', isAdmin: false },
+  { no: 22, name: '이대희', shortName: '대희', phone: '0000', avatarId: 'hyuno', isAdmin: false },
+  { no: 23, name: '고태석', shortName: '태석', phone: '0000', avatarId: 'dion', isAdmin: false },
+  { no: 24, name: '이규민', shortName: '규민', phone: '0000', avatarId: 'conductor', isAdmin: false },
+  { no: 25, name: '최영웅', shortName: '영웅', phone: '0000', avatarId: 'quokka', isAdmin: false },
+  { no: 26, name: '최예찬', shortName: '예찬', phone: '0000', avatarId: 'puppy', isAdmin: false },
+  { no: 27, name: '고현주', shortName: '현주', phone: '0000', avatarId: 'chaewon', isAdmin: false },
+  { no: 28, name: '맹유나', shortName: '유나', phone: '0000', avatarId: 'haeun', isAdmin: false },
+  { no: 29, name: '김수빈', shortName: '수빈', phone: '0000', avatarId: 'yujin', isAdmin: false },
+  { no: 30, name: '신가림', shortName: '가림', phone: '0000', avatarId: 'soyoung', isAdmin: false },
 ];
 
 // 한우리 합창단 20기 일러스트 실물 SD 캐릭터 프리셋 (총 13종)
@@ -3008,10 +3019,14 @@ export default function App() {
       return;
     }
 
-    // 1. 단원 명단 대조 (전체 이름 또는 성 제외 이름 일치 확인)
-    const member = OFFICIAL_MEMBERS.find(
+    // 1. 단원 명단 대조 (동명이인/같은 이름 '현주' 등 성 제외 이름 중복 시 휴대폰 뒷번호까지 함께 매칭)
+    const nameMatches = OFFICIAL_MEMBERS.filter(
       (m) => m.name === cleanName || m.shortName === cleanName
     );
+    const member =
+      nameMatches.length <= 1
+        ? nameMatches[0]
+        : nameMatches.find((m) => m.phone === cleanPhone) || nameMatches[0];
 
     if (!member) {
       alert(`[${userNameInput}] 님은 한우리 20기 단원 명단에서 찾을 수 없습니다.\n본인 성함을 다시 한번 확인해주세요! (예: 최예진, 송주아 등)`);
