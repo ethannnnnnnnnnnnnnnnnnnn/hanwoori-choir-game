@@ -202,6 +202,17 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q5. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
+    optionA: '코요태 - 순정',
+    optionB: '코요태 - 비몽',
+    answer: 'A',
+    melodyId: 'christmas',
+    duration: 5
+  },
+  {
+    id: 'm6',
+    room: 'music',
+    title: '음악 Q6. 다음 노래를 듣고 제목을 맞춰주세요.',
+    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '쿨(COOL) - 해변의 여인',
     optionB: '쿨(COOL) - 애상',
     answer: 'A',
@@ -209,9 +220,9 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm6',
+    id: 'm7',
     room: 'music',
-    title: '음악 Q6. 다음 노래를 듣고 제목을 맞춰주세요.',
+    title: '음악 Q7. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
     optionA: '터보 - Love Is... (3+3=0)',
     optionB: '터보 - 나 어릴 적 꿈',
@@ -220,23 +231,12 @@ const INITIAL_QUIZZES = [
     duration: 5
   },
   {
-    id: 'm7',
-    room: 'music',
-    title: '음악 Q7. 다음 노래를 듣고 제목을 맞춰주세요.',
-    desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '아이브(IVE) - REBEL HEART',
-    optionB: '아이브(IVE) - BANG BANG',
-    answer: 'A',
-    melodyId: 'good_day',
-    duration: 5
-  },
-  {
     id: 'm8',
     room: 'music',
     title: '음악 Q8. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '아이유 - 좋은 날 (Good Day)',
-    optionB: '아이유 - 너랑 나 (You & I)',
+    optionA: '아이브(IVE) - REBEL HEART',
+    optionB: '아이브(IVE) - BANG BANG',
     answer: 'A',
     melodyId: 'good_day',
     duration: 5
@@ -246,10 +246,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q9. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '버즈 - 가시',
-    optionB: '버즈 - 겁쟁이',
+    optionA: '아이유 - 좋은 날 (Good Day)',
+    optionB: '아이유 - 너랑 나 (You & I)',
     answer: 'A',
-    melodyId: 'butterfly',
+    melodyId: 'good_day',
     duration: 5
   },
   {
@@ -257,10 +257,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q10. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: "쇼스타코비치 – 〈재즈 모음곡 2번〉 중 '왈츠 2번'",
-    optionB: '브람스 – 〈헝가리 무곡〉 5번',
+    optionA: '버즈 - 가시',
+    optionB: '버즈 - 겁쟁이',
     answer: 'A',
-    melodyId: 'christmas',
+    melodyId: 'butterfly',
     duration: 5
   },
   {
@@ -268,8 +268,8 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q11. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '체리필터 - 낭만고양이',
-    optionB: '체리필터 - 오리날다',
+    optionA: "쇼스타코비치 – 〈재즈 모음곡 2번〉 중 '왈츠 2번'",
+    optionB: '브람스 – 〈헝가리 무곡〉 5번',
     answer: 'A',
     melodyId: 'christmas',
     duration: 5
@@ -279,10 +279,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q12. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: 'SG워너비 - 라라라',
-    optionB: 'SG워너비 - 내 사람',
-    answer: 'B',
-    melodyId: 'butterfly',
+    optionA: '체리필터 - 낭만고양이',
+    optionB: '체리필터 - 오리날다',
+    answer: 'A',
+    melodyId: 'christmas',
     duration: 5
   },
   {
@@ -290,10 +290,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q13. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: "뮤지컬 〈시카고〉 – 'Roxie (록시)'",
-    optionB: "뮤지컬 〈시카고〉 – 'All That Jazz (올 댓 재즈)'",
-    answer: 'A',
-    melodyId: 'good_day',
+    optionA: 'SG워너비 - 라라라',
+    optionB: 'SG워너비 - 내 사람',
+    answer: 'B',
+    melodyId: 'butterfly',
     duration: 5
   },
   {
@@ -301,8 +301,8 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q14. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '다비치 - 8282',
-    optionB: '다비치 - 사랑과 전쟁',
+    optionA: "뮤지컬 〈시카고〉 – 'Roxie (록시)'",
+    optionB: "뮤지컬 〈시카고〉 – 'All That Jazz (올 댓 재즈)'",
     answer: 'A',
     melodyId: 'good_day',
     duration: 5
@@ -312,10 +312,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q15. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: "비제 – 〈카르멘〉 중 '투우사의 노래'",
-    optionB: "베르디 – 〈라 트라비아타〉 중 '축배의 노래'",
+    optionA: '다비치 - 8282',
+    optionB: '다비치 - 사랑과 전쟁',
     answer: 'A',
-    melodyId: 'butterfly',
+    melodyId: 'good_day',
     duration: 5
   },
   {
@@ -323,10 +323,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q16. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '데이식스(DAY6) - 한 페이지가 될 수 있게',
-    optionB: '데이식스(DAY6) - 예뻤어',
+    optionA: "비제 – 〈카르멘〉 중 '투우사의 노래'",
+    optionB: "베르디 – 〈라 트라비아타〉 중 '축배의 노래'",
     answer: 'A',
-    melodyId: 'christmas',
+    melodyId: 'butterfly',
     duration: 5
   },
   {
@@ -334,10 +334,10 @@ const INITIAL_QUIZZES = [
     room: 'music',
     title: '음악 Q17. 다음 노래를 듣고 제목을 맞춰주세요.',
     desc: '음악을 잘 듣고 정답이라고 생각하는 A 또는 B 구역으로 이동하세요!',
-    optionA: '부활 - 네버엔딩 스토리',
-    optionB: '이승철 - 인연',
+    optionA: '데이식스(DAY6) - 한 페이지가 될 수 있게',
+    optionB: '데이식스(DAY6) - 예뻤어',
     answer: 'A',
-    melodyId: 'butterfly',
+    melodyId: 'christmas',
     duration: 5
   },
   {
@@ -1711,15 +1711,26 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
     52
   );
 
+  // 상식·인물 퀴즈방에서는 문제 출제('question') 전('waiting')까지 문제/보기 내용을 미리 노출하지 않음
+  const hideQuizContent = !isMusic && gameState.quizPhase === 'waiting';
+  const badgeA = hideQuizContent ? '문제 공개 대기중...' : currentQuiz?.optionA;
+  const badgeB = hideQuizContent ? '문제 공개 대기중...' : currentQuiz?.optionB;
+  const floorA = hideQuizContent || !currentQuiz ? 'A 구역' : currentQuiz.optionA;
+  const floorB = hideQuizContent || !currentQuiz ? 'B 구역' : currentQuiz.optionB;
+
   // 현재 문제 텍스트 표시
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 25px "Noto Sans KR", sans-serif';
-  const qTitle = currentQuiz ? currentQuiz.title : '사회자가 곧 다음 퀴즈 문제를 출제합니다!';
+  const qTitle = hideQuizContent
+    ? '사회자가 문제를 출제할 준비 중입니다! 잠시만 기다려 주세요!'
+    : (currentQuiz ? currentQuiz.title : '사회자가 곧 다음 퀴즈 문제를 출제합니다!');
   ctx.fillText(qTitle, MAP_WIDTH / 2, 95, 980);
 
   ctx.fillStyle = '#cbd5e1';
   ctx.font = '16px "Noto Sans KR", sans-serif';
-  const qDesc = currentQuiz ? currentQuiz.desc : 'A 구역(왼쪽) 또는 B 구역(오른쪽)으로 캐릭터를 이동하여 정답을 선택하세요.';
+  const qDesc = hideQuizContent
+    ? '사회자가 [문제 시작]을 누르면 문제와 A / B 보기가 공개됩니다!'
+    : (currentQuiz ? currentQuiz.desc : 'A 구역(왼쪽) 또는 B 구역(오른쪽)으로 캐릭터를 이동하여 정답을 선택하세요.');
   ctx.fillText(qDesc, MAP_WIDTH / 2, 130, 980);
 
   // 보기 A vs 보기 B 안내 카드
@@ -1733,7 +1744,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
     ctx.stroke();
     ctx.fillStyle = '#ffe4e6';
     ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
-    ctx.fillText(`🅰️ ${currentQuiz.optionA}`, 345, 178, 400);
+    ctx.fillText(`🅰️ ${badgeA}`, 345, 178, 400);
 
     // B 보기 배지
     ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
@@ -1744,7 +1755,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
     ctx.stroke();
     ctx.fillStyle = '#dbeafe';
     ctx.font = 'bold 18px "Noto Sans KR", sans-serif';
-    ctx.fillText(`🅱️ ${currentQuiz.optionB}`, 855, 178, 400);
+    ctx.fillText(`🅱️ ${badgeB}`, 855, 178, 400);
   }
 
   // ==========================================
@@ -1792,7 +1803,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
     ctx.fillText('A', 320, 540);
     ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
     ctx.fillStyle = '#fecdd3';
-    ctx.fillText(currentQuiz ? currentQuiz.optionA : 'A 구역', 320, 610);
+    ctx.fillText(floorA, 320, 610);
   }
   ctx.restore();
 
@@ -1819,7 +1830,7 @@ function drawQuizRoomBackground(ctx, time, gameState, currentQuiz, viewRoom) {
     ctx.fillText('B', 880, 540);
     ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
     ctx.fillStyle = '#bfdbfe';
-    ctx.fillText(currentQuiz ? currentQuiz.optionB : 'B 구역', 880, 610);
+    ctx.fillText(floorB, 880, 610);
   }
   ctx.restore();
 
