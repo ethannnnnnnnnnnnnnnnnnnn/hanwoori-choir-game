@@ -5623,51 +5623,75 @@ export default function App() {
                 </label>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <select
-                  value={gameState.currentQuizId}
-                  onChange={(e) => {
-                    if (revealTimeoutRef.current) {
-                      clearTimeout(revealTimeoutRef.current);
-                      revealTimeoutRef.current = null;
-                    }
-                    revealTokenRef.current += 1;
-                    const nextId = e.target.value;
-                    const picked = quizzes.find((q) => q.id === nextId);
-                    const nextDur = picked?.duration || 5;
-                    if (picked) setQuestionDuration(nextDur);
-                    setWinnerOverlayDismissed(false);
-                    broadcastState({
-                      currentQuizId: nextId,
-                      quizPhase: 'waiting',
-                      revealedAnswer: '',
-                      timer: nextDur,
-                      maxTimer: nextDur,
-                      timerPaused: false,
-                      trapdoorOpen: false,
-                      trapdoorProgress: 0
-                    });
-                  }}
-                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-xs text-white"
-                >
-                  {quizzes.map((q) => (
-                    <option key={q.id} value={q.id}>
-                      [{q.room === 'music' ? '음악' : '상식·인물'}{q.isWarmup ? '·연습' : ''}] {q.room === 'music' ? `${q.id.toUpperCase()} (${q.optionA} vs ${q.optionB})` : q.title} (정답:{q.answer})
-                    </option>
-                  ))}
-                </select>
-                {String(currentQuiz?.id || '').startsWith('q_') && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCustomQuiz(currentQuiz.id)}
-                    className="px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-xs font-bold shrink-0 flex items-center gap-1 whitespace-nowrap"
-                    title="선택된 추가 퀴즈를 목록에서 삭제합니다"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>삭제</span>
-                  </button>
-                )}
-              </div>
+              {(() => {
+                const roomFilteredQuizzes =
+                  adminViewRoom === 'lobby'
+                    ? quizzes
+                    : quizzes.filter((q) => q.room === adminViewRoom);
+                const selectedQuizId = roomFilteredQuizzes.some((q) => q.id === gameState.currentQuizId)
+                  ? gameState.currentQuizId
+                  : (roomFilteredQuizzes[0]?.id || gameState.currentQuizId);
+                const formatQuizOption = (q) => (
+                  <option key={q.id} value={q.id}>
+                    [{q.room === 'music' ? '음악' : '상식·인물'}{q.isWarmup ? '·연습' : ''}] {q.room === 'music' ? `${q.id.toUpperCase()} (${q.optionA} vs ${q.optionB})` : q.title} (정답:{q.answer})
+                  </option>
+                );
+
+                return (
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={selectedQuizId}
+                      onChange={(e) => {
+                        if (revealTimeoutRef.current) {
+                          clearTimeout(revealTimeoutRef.current);
+                          revealTimeoutRef.current = null;
+                        }
+                        revealTokenRef.current += 1;
+                        const nextId = e.target.value;
+                        const picked = quizzes.find((q) => q.id === nextId);
+                        const nextDur = picked?.duration || 5;
+                        if (picked) setQuestionDuration(nextDur);
+                        setWinnerOverlayDismissed(false);
+                        broadcastState({
+                          currentQuizId: nextId,
+                          quizPhase: 'waiting',
+                          revealedAnswer: '',
+                          timer: nextDur,
+                          maxTimer: nextDur,
+                          timerPaused: false,
+                          trapdoorOpen: false,
+                          trapdoorProgress: 0
+                        });
+                      }}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-stone-900 border border-stone-700 text-xs text-white"
+                    >
+                      {adminViewRoom === 'lobby' ? (
+                        <>
+                          <optgroup label="🎵 음악 퀴즈방">
+                            {quizzes.filter((q) => q.room === 'music').map(formatQuizOption)}
+                          </optgroup>
+                          <optgroup label="💡 상식·인물 퀴즈방">
+                            {quizzes.filter((q) => q.room === 'person').map(formatQuizOption)}
+                          </optgroup>
+                        </>
+                      ) : (
+                        roomFilteredQuizzes.map(formatQuizOption)
+                      )}
+                    </select>
+                    {String(currentQuiz?.id || '').startsWith('q_') && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomQuiz(currentQuiz.id)}
+                        className="px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-xs font-bold shrink-0 flex items-center gap-1 whitespace-nowrap"
+                        title="선택된 추가 퀴즈를 목록에서 삭제합니다"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>삭제</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               {currentQuiz?.isWarmup && (
                 <div className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[11px] font-semibold">
