@@ -157,7 +157,7 @@ const LOBBY_OBSTACLES = [
 // 퀴즈방 출입문 포털 영역
 const PORTALS = {
   music: { id: 'music', name: '🎵 음악 퀴즈방', sub: '헷갈리는 명곡 10선!', x: 120, y: 215, w: 175, h: 145, entryX: 205, entryY: 335, color: '#ff8da1' },
-  person: { id: 'person', name: '💡 상식·인물 퀴즈방', sub: '누구/무엇일까요?', x: 905, y: 215, w: 175, h: 145, entryX: 990, entryY: 335, color: '#6ec6ff' },
+  person: { id: 'person', name: '💡 상식·인물 퀴즈방', sub: '알쏭달쏭 상식·OX 도전!', x: 905, y: 215, w: 175, h: 145, entryX: 990, entryY: 335, color: '#6ec6ff' },
 };
 
 // 확정된 음악 퀴즈 10문항 & 합창단/트렌드 맞춤형 퀴즈 데이터
@@ -725,10 +725,37 @@ function drawMusicRoomBackground(ctx, time, gameState) {
   if (lobbyBgImage && lobbyBgImage.complete && lobbyBgImage.naturalWidth > 0) {
     ctx.drawImage(lobbyBgImage, 0, 0, MAP_WIDTH, MAP_HEIGHT);
 
+    // 일러스트 배경의 우측 아치 간판('인물 퀴즈방 / 누구일까요?')을 '상식·인물 퀴즈방'으로 자연스럽게 덮어쓰기
+    ctx.save();
+    const signX = 918;
+    const signY = 182;
+    const signW = 182;
+    const signH = 68;
+    const signGrad = ctx.createLinearGradient(0, signY, 0, signY + signH);
+    signGrad.addColorStop(0, '#80afe1');
+    signGrad.addColorStop(0.5, '#83b5e8');
+    signGrad.addColorStop(1, '#86bdef');
+    ctx.shadowColor = 'rgba(130, 181, 232, 0.85)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = signGrad;
+    drawRoundedRect(ctx, signX, signY, signW, signH, 28);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#0f2744';
+    ctx.font = 'bold 16.5px "Noto Sans KR", sans-serif';
+    ctx.fillText('💡 상식·인물 퀴즈방', signX + signW / 2, signY + 25, signW - 14);
+    ctx.fillStyle = '#1e3a5f';
+    ctx.font = '600 11.5px "Noto Sans KR", sans-serif';
+    ctx.fillText('알쏭달쏭 상식·OX 도전!', signX + signW / 2, signY + 47, signW - 16);
+    ctx.restore();
+
     // 포털 개방/대기 상태 배지만 깔끔하게 표시
     const portals = [
       { x: 118, y: 145, w: 180, isOpen: gameState.openRoom === 'music' },
-      { x: 902, y: 145, w: 180, isOpen: gameState.openRoom === 'person' }
+      { x: 919, y: 145, w: 180, isOpen: gameState.openRoom === 'person' }
     ];
     portals.forEach(({ x, y, w, isOpen }) => {
       ctx.save();
@@ -1101,7 +1128,7 @@ function drawMusicRoomBackground(ctx, time, gameState) {
     w: 180,
     h: 205,
     title: '💡 상식·인물 퀴즈방',
-    subtitle: '누구/무엇일까요?',
+    subtitle: '알쏭달쏭 상식·OX 도전!',
     isPink: false,
     isOpen: gameState.openRoom === 'person',
     time
@@ -4807,7 +4834,7 @@ export default function App() {
       const now = new Date();
       const pad2 = (n) => String(n).padStart(2, '0');
       const dateText = `${now.getFullYear()}.${pad2(now.getMonth() + 1)}.${pad2(now.getDate())}`;
-      const stamp = `🎄 2026 삼성 한우리 합창단 20기 송년회 · ${roomLabel} (${roomPlayers.length}명) · ${dateText}`;
+      const stamp = `🐟 삼성 한우리 합창단 20기 · 방어 · 연어 · 석화 모임 🦪 · ${roomLabel} (${roomPlayers.length}명) · ${dateText}`;
 
       offCtx.font = 'bold 15px "Noto Sans KR", sans-serif';
       const textW = offCtx.measureText(stamp).width;
@@ -4881,7 +4908,7 @@ export default function App() {
       try {
         await navigator.share({
           files: [photoModal.file],
-          title: '삼성 한우리 합창단 20기 송년회 기념사진'
+          title: '삼성 한우리 합창단 20기 방어·연어·석화 모임 기념사진'
         });
         return;
       } catch (err) {
@@ -4930,7 +4957,7 @@ export default function App() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-bold text-sm sm:text-base text-amber-100 tracking-tight">
-                삼성 한우리 합창단 20기 송년회 🎄
+                삼성 한우리 합창단 20기 · 🐟 방어 · 연어 · 석화 모임 🦪
               </h1>
               {(isAdminSession || viewMode === 'admin') && !isDedicatedScreen && (
                 <>
@@ -6116,7 +6143,7 @@ export default function App() {
                 삼성 한우리 합창단 20기
               </h2>
               <p className="text-xs sm:text-sm text-amber-300 font-bold">
-                🎄 2026 송년의 밤 & 크리스마스 파티 🎄
+                🐟 방어 · 연어 · 석화 모임 🦪
               </p>
               <p className="text-[11px] text-stone-400">
                 본인 이름과 휴대폰 뒷번호 4자리를 입력하고 입장해주세요.
@@ -6250,7 +6277,7 @@ export default function App() {
             <div className="flex items-center justify-between border-b border-stone-800 pb-3">
               <h2 className="text-lg font-extrabold text-amber-300 flex items-center gap-2">
                 <Trophy className="w-5 h-5 text-amber-400" />
-                한우리 합창단 20기 송년회 종합 순위표
+                한우리 합창단 20기 방어·연어·석화 모임 종합 순위표
               </h2>
               <button
                 onClick={() => setShowLeaderboardModal(false)}
@@ -6317,7 +6344,7 @@ export default function App() {
               <div className="flex items-center gap-2 min-w-0">
                 <Camera className="w-5 h-5 text-emerald-400 shrink-0" />
                 <h2 className="text-base sm:text-lg font-extrabold text-amber-200 truncate">
-                  📸 한우리 20기 송년회 기념사진 ({photoModal.playerCount}명)
+                  📸 한우리 20기 방어·연어·석화 모임 기념사진 ({photoModal.playerCount}명)
                 </h2>
               </div>
               <button
@@ -6333,7 +6360,7 @@ export default function App() {
               <div className="rounded-2xl overflow-hidden border border-stone-700 bg-stone-950 shadow-inner">
                 <img
                   src={photoModal.dataUrl}
-                  alt="삼성 한우리 합창단 20기 송년회 단체 기념사진"
+                  alt="삼성 한우리 합창단 20기 방어·연어·석화 모임 단체 기념사진"
                   style={{ WebkitTouchCallout: 'default' }}
                   className="w-full h-auto block"
                 />
