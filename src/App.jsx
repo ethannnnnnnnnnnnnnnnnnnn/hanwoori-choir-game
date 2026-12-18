@@ -89,10 +89,9 @@ const OFFICIAL_MEMBERS = [
   { no: 24, name: '이규민', shortName: '규민', phone: '0000', avatarId: 'conductor', isAdmin: false },
   { no: 25, name: '최영웅', shortName: '영웅', phone: '0000', avatarId: 'quokka', isAdmin: false },
   { no: 26, name: '최예찬', shortName: '예찬', phone: '0000', avatarId: 'puppy', isAdmin: false },
-  { no: 27, name: '고현주', shortName: '현주', phone: '0000', avatarId: 'chaewon', isAdmin: false },
-  { no: 28, name: '맹유나', shortName: '유나', phone: '0000', avatarId: 'haeun', isAdmin: false },
-  { no: 29, name: '김수빈', shortName: '수빈', phone: '0000', avatarId: 'yujin', isAdmin: false },
-  { no: 30, name: '신가림', shortName: '가림', phone: '0000', avatarId: 'soyoung', isAdmin: false },
+  { no: 27, name: '맹유나', shortName: '유나', phone: '0000', avatarId: 'haeun', isAdmin: false },
+  { no: 28, name: '김수빈', shortName: '수빈', phone: '0000', avatarId: 'yujin', isAdmin: false },
+  { no: 29, name: '신가림', shortName: '가림', phone: '0000', avatarId: 'soyoung', isAdmin: false },
 ];
 
 // 한우리 합창단 20기 일러스트 실물 SD 캐릭터 프리셋 (총 13종)
