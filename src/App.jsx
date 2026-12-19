@@ -480,7 +480,7 @@ const INITIAL_QUIZZES = [
   {
     id: 'p9',
     room: 'person',
-    title: '합창단 Q9. "고태율"의 몸무게는 세 자리이다.',
+    title: '합창단 Q9. "고태율"은 주식에 -1억이 물려있다.',
     desc: 'OX 퀴즈! 맞다고 생각하면 A(O), 아니라고 생각하면 B(X) 구역으로 이동하세요!',
     optionA: 'O',
     optionB: 'X',
